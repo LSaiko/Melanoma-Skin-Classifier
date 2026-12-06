@@ -1,0 +1,25 @@
+# CLAUDE.md — Melanoma-Skin-Classifier
+
+ResNet-18 (ImageNet-pretrained) binary classifier, Melanoma vs Non-Melanoma, on HAM10000, with a 4-panel Grad-CAM report. See `README.md`, `MODEL_CARD.md`, `overview_architecture.md`.
+
+## Claude role
+**Reviewer / maintainer only.** No runtime Claude call. A future Synthesizer (explain borderline cases, never reclassify) is possible but **not implemented**; if added, Claude must receive only the prediction JSON, never the image, and must never change the label.
+- NEVER: state a performance number that is not in a training log/history. None is recorded in the repo: write `TODO`.
+- NEVER: present output as diagnosis or medical advice; reports already say "for medical reference only".
+- NEVER: commit `checkpoints/`, `results/` or `data/` (HAM10000, licence terms apply).
+
+## Confidence
+Current report labels (`Inference.py`): High > 85%, Moderate > 65%, otherwise Low. Portfolio three-band routing (HIGH >= 0.80, AMBIGUOUS 0.55–0.79, LOW < 0.55) is **not** used here. **TODO (owner):** align, and note that for a two-class model max-probability is always >= 0.50.
+
+## Commands
+```
+pip install -r requirements.txt
+python Training_Model.py --img-dir data/images --csv data/images/HAM10000_metadata.csv --epochs 10
+python Inference.py --image path/to/lesion.jpg
+```
+
+## Conventions
+Adam lr 1e-4, WeightedRandomSampler for class imbalance, early stopping on val loss (patience 3), stratified 80/20 split. Palette for new charts: `#22d3ee`, `#f97316`, `#94a3b8`.
+
+## Regulatory language (IEC 62304 / ISO 14971)
+Research/education only. Lifecycle and risk wording is design awareness, not a compliance claim. No tests or CI exist yet (TODO).
