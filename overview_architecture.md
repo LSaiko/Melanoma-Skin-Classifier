@@ -32,4 +32,4 @@ Inference.py: image -> model -> softmax -> Grad-CAM -> threshold 0.45 -> largest
 | Dataset shift (non-dermoscopy photos, skin tones) | None implemented | Open; no subgroup analysis |
 
 ## Verification (IEC 62304 language)
-No automated tests or CI (TODO). Training metrics are printed/saved locally in `training_history.json`, which is not tracked.
+`tests/test_melanoma.py` (synthetic images, random-weight ResNet-18; 8 tests) and `.github/workflows/tests.yml` verify the code paths, not model accuracy. Training metrics are printed/saved locally in `training_history.json`, which is not tracked.

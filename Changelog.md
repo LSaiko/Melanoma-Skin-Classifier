@@ -2,7 +2,10 @@
 
 Dates from git history (3 commits).
 
-## Unreleased (branch `docs/claude-docs-and-model-cards`)
+## Unreleased (branch `ci/add-tests-and-ci`)
+- Tests: `tests/test_melanoma.py` (8 tests, synthetic data, CPU) and GitHub Actions workflow `tests.yml`.
+
+## Docs (branch `docs/claude-docs-and-model-cards`)
 - Docs: add `CLAUDE.md`, `overview_architecture.md`, `MODEL_CARD.md`, this changelog.
 
 ## 2026-05-17

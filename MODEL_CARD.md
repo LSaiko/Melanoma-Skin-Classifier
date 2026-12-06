@@ -30,7 +30,7 @@ Binary collapse of seven HAM10000 diagnoses; no external validation; no skin-ton
 | Biased performance | HAM10000 population skew | None | Open |
 
 ## Verification (IEC 62304 language)
-No automated tests or CI yet (**TODO**).
+Code-path tests and CI exist (`tests/`, synthetic data); they do not verify model accuracy.
 
 ## Next steps
 Record held-out metrics here; patient/lesion-level split check; calibration; tests and CI.

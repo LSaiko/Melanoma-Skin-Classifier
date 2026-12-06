@@ -22,4 +22,4 @@ python Inference.py --image path/to/lesion.jpg
 Adam lr 1e-4, WeightedRandomSampler for class imbalance, early stopping on val loss (patience 3), stratified 80/20 split. Palette for new charts: `#22d3ee`, `#f97316`, `#94a3b8`.
 
 ## Regulatory language (IEC 62304 / ISO 14971)
-Research/education only. Lifecycle and risk wording is design awareness, not a compliance claim. No tests or CI exist yet (TODO).
+Research/education only. Lifecycle and risk wording is design awareness, not a compliance claim. Tests: `pytest` (synthetic data, CPU, no downloads); CI: `.github/workflows/tests.yml`.
