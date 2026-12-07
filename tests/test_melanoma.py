@@ -1,0 +1,91 @@
+"""CPU-only tests on synthetic data. No dataset, no downloads, no real checkpoint."""
+import numpy as np
+import pandas as pd
+import pytest
+import torch
+import torch.nn as nn
+from PIL import Image
+from torchvision import models
+
+import Augmentation
+import Inference
+import Load_Image
+import Training_Model
+
+
+def tiny_resnet():
+    m = models.resnet18(weights=None)
+    m.fc = nn.Linear(m.fc.in_features, 2)
+    return m.eval()
+
+
+def make_images(root, ids):
+    root.mkdir(parents=True, exist_ok=True)
+    for i, image_id in enumerate(ids):
+        arr = np.random.RandomState(i).randint(0, 255, (40, 50, 3), dtype=np.uint8)
+        Image.fromarray(arr).save(root / f"{image_id}.jpg")
+
+
+def test_transforms_output_shape_and_dtype():
+    img = Image.new("RGB", (100, 80), (120, 60, 30))
+    for t in (Augmentation.train_transforms, Augmentation.val_transforms):
+        out = t(img)
+        assert out.shape == (3, 224, 224) and out.dtype == torch.float32
+
+
+@pytest.mark.parametrize("mod", [Load_Image, Training_Model])
+def test_find_image_searches_subfolders(tmp_path, mod):
+    make_images(tmp_path / "HAM10000_images_part_2", ["ISIC_1"])
+    if mod is Load_Image:
+        ds = Load_Image.SkinDataset(_csv(tmp_path, [("ISIC_1", "mel")]), str(tmp_path))
+        assert ds._find_image("ISIC_1").endswith("ISIC_1.jpg")
+        with pytest.raises(FileNotFoundError):
+            ds._find_image("missing")
+    else:
+        assert Training_Model.find_image(str(tmp_path), "ISIC_1").endswith("ISIC_1.jpg")
+        assert Training_Model.find_image(str(tmp_path), "missing") is None
+
+
+def _csv(tmp_path, rows):
+    p = tmp_path / "meta.csv"
+    pd.DataFrame(rows, columns=["image_id", "dx"]).to_csv(p, index=False)
+    return str(p)
+
+
+def test_dataset_labels_melanoma_vs_other(tmp_path):
+    make_images(tmp_path, ["a", "b"])
+    ds = Load_Image.SkinDataset(_csv(tmp_path, [("a", "mel"), ("b", "nv")]), str(tmp_path),
+                                transform=Augmentation.val_transforms)
+    assert len(ds) == 2
+    (xa, ya), (xb, yb) = ds[0], ds[1]
+    assert (ya, yb) == (1, 0) and xa.shape == (3, 224, 224)
+
+
+def test_training_dataset_labels(tmp_path):
+    make_images(tmp_path, ["a", "b"])
+    df = pd.DataFrame({"image_id": ["a", "b"], "dx": ["bkl", "mel"]})
+    ds = Training_Model.SkinDataset(df, [str(tmp_path / "a.jpg"), str(tmp_path / "b.jpg")],
+                                    Training_Model.val_transforms)
+    assert [ds[0][1], ds[1][1]] == [0, 1]
+
+
+def test_bounding_box_finds_hot_region_and_none_when_cold():
+    cam = np.zeros((224, 224), dtype=np.float32)
+    cam[50:100, 60:120] = 1.0
+    assert Inference.get_bounding_box(cam) == (60, 50, 120, 100)
+    assert Inference.get_bounding_box(np.zeros((224, 224), dtype=np.float32)) is None
+
+
+def test_gradcam_heatmap_range_and_shape():
+    cam = Inference.GradCAM(tiny_resnet()).generate(torch.randn(1, 3, 224, 224), 1)
+    assert cam.shape == (224, 224) and cam.dtype == np.float32
+    assert 0.0 <= cam.min() and cam.max() <= 1.0
+
+
+def test_run_inference_writes_report_with_random_weights(tmp_path):
+    ckpt = tmp_path / "w.pth"
+    torch.save(tiny_resnet().state_dict(), ckpt)
+    make_images(tmp_path, ["lesion"])
+    out = tmp_path / "report.png"
+    Inference.run_inference(str(tmp_path / "lesion.jpg"), str(ckpt), str(out))
+    assert out.exists() and out.stat().st_size > 0
