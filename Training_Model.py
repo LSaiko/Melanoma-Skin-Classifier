@@ -203,6 +203,9 @@ def main():
     parser.add_argument("--weight-decay", type=float, default=0.0, help="Weight decay (AdamW only; default 0)")
     parser.add_argument("--sched",      choices=["none", "cosine"], default="none",
                         help="LR schedule: none (default, baseline) or cosine over --epochs (stepped per epoch)")
+    parser.add_argument("--split-manifest", default=None,
+                        help="CSV with image_id,split (train|val|heldout). Rows tagged heldout are dropped. "
+                             "Used by scripts/cv_runner.py; overrides --split.")
     parser.add_argument("--label-smoothing", type=float, default=0.0,
                         help="Label smoothing for CE losses (default 0; not applied to focal)")
     args = parser.parse_args()
@@ -242,7 +245,18 @@ def main():
     df_valid = pd.DataFrame(valid_rows).reset_index(drop=True)
     # ── Stratified 80/20 split (lesion-grouped by default; --split image) ────
     # The test indices (grouped_tvt only) are never loaded here: test is for evaluate.py, once.
-    if args.split == "grouped_tvt":
+    if args.split_manifest:
+        # Fixed external split (CV). Rows tagged heldout (or absent) are dropped before training.
+        man = pd.read_csv(args.split_manifest)
+        tag_of = dict(zip(man.image_id, man.split))
+        tags = [tag_of.get(i, "heldout") for i in df_valid.image_id]
+        keep = [k for k, t in enumerate(tags) if t in ("train", "val")]
+        df_valid = df_valid.iloc[keep].reset_index(drop=True)
+        valid_paths = [valid_paths[k] for k in keep]
+        tags = [tags[k] for k in keep]
+        train_idx = [k for k, t in enumerate(tags) if t == "train"]
+        val_idx = [k for k, t in enumerate(tags) if t == "val"]
+    elif args.split == "grouped_tvt":
         train_idx, val_idx, _test_idx = make_split_tvt(df_valid, seed=args.split_seed)
         split_rows = df_valid[["image_id", "lesion_id", "dx"]].copy()
         split_rows["split"] = "train"

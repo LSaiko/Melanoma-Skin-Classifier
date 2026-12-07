@@ -256,3 +256,30 @@ Targets on test (acc >= 0.90 AND mel sens >= 0.65): point estimates MET (0.908, 
 the accuracy target is not established with confidence. Sensitivity CI lower bound 0.613 is below 0.65.
 Reading: both targets are met at the point estimate on a test set that has been used three times, so it is optimistic-leaning.
 A clean estimate needs a fresh held-out set or cross-validation (not run).
+
+## Cross-validation of the PR #5 recipe (branch feat/cross-val; protocol committed before any held-out score)
+
+Purpose: a less noisy estimate of the frozen PR #5 recipe than the single test look. Not free of selection
+bias (see the last point below).
+
+- Recipe, unchanged: EfficientNet-B3, 300 px, batch 16, weighted CE (inverse frequency on top of the sampler),
+  Adam lr 1e-4, base augmentation, patience 3, max 10 epochs. Checkpoint = lowest inner-val loss.
+  Scoring = 6-view TTA (identity, hflip, vflip, rot90/180/270), ensemble = mean over seeds and views.
+  Threshold = highest inner-val threshold with melanoma sensitivity >= 0.70 (the PR #5 margin rule).
+- Pool: grouped_tvt TRAIN + VAL lesions only (8512 images). The original TEST lesions are excluded from every fold
+  and remain untouched, so the PR #5 test look is not reused. Interpretation: the earlier coordinator note
+  "never including the test lesions" was applied to this task.
+- Outer folds: StratifiedGroupKFold(5, shuffle, random_state=42), grouped by lesion_id, stratified by dx.
+  Each held-out fold is scored exactly once.
+- Inner val (per fold): the first fold of StratifiedGroupKFold(5, seed 42) applied to the other 4 folds
+  (about 1361 images). Inner val is used only for checkpoint choice and the threshold. Train: the remaining 4 of 5.
+- Lesion overlap, checked and asserted in `scripts/cv_runner.py make`: train/inner val, train/held-out and
+  inner val/held-out are all 0 lesions per fold. Manifests: docs/cv/fold{k}_manifest.csv, summary: docs/cv/folds_summary.json.
+- Seeds, decision rule fixed before any held-out score: 3 training seeds (42, 43, 44) per fold if the projected
+  total from the fold-0 seed-42 timing is at most 8 hours; otherwise 1 seed per fold, stated plainly in the report.
+- Metrics: pooled out-of-fold accuracy, melanoma sensitivity, specificity and AUC, each with lesion-level
+  bootstrap 95% CI (B=2000, seed 42). Per-fold mean and sd. Targets: accuracy >= 0.90 and sensitivity >= 0.65.
+- Resumable: finished (fold, seed) trainings (done.json) and finished fold evaluations (fold{k}_eval.json) are skipped.
+- Bias disclosure: the recipe (300 px, weighted CE) and the 0.70 margin were chosen using data now in these folds,
+  and the margin was motivated by the earlier test result. CV is therefore not free of selection bias and is not
+  a clean held-out estimate.
