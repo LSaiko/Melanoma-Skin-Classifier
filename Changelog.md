@@ -2,6 +2,14 @@
 
 Dates from git history (3 commits).
 
+## Unreleased (branch `feat/test-split-and-improve`, stacked on `feat/grouped-default-and-training`)
+- Add `make_split_tvt()` and `--split grouped_tvt`: lesion-grouped ~70/15/15 train/val/test (StratifiedGroupKFold, 20 folds, seed 42, stratified on dx; 3 folds test, 3 val, 14 train). CLI default stays `grouped` so earlier results reproduce; experiments pass `grouped_tvt` explicitly. Adds `--seed` (default 42) seeding torch and numpy.
+- Split manifest `docs/split_manifest_tvt.csv` and summary `docs/split_summary_tvt.json` (`scripts/write_split_manifest.py`). Zero lesion overlap across splits. Sizes: train 7009 images / 5230 lesions; val 1503 / 1122; test 1503 / 1118. Melanoma images: 779 / 166 / 168.
+- `scripts/evaluate.py`: val and test metrics for one checkpoint; threshold chosen on val (highest threshold with val melanoma sensitivity >= 0.65); lesion-bootstrap 95% CIs (B=2000). Test only with `--test`, once per output file.
+- `scripts/benchmark_configs.py`: per-backbone step time, load time, peak GPU memory.
+- Baseline (unchanged recipe, grouped_tvt, seed 42): best epoch 3 by val loss, early stop at 6. Test at val-chosen threshold 0.2979: accuracy 0.870, melanoma sensitivity 0.679 (CI 0.581-0.772). Test at 0.5: accuracy 0.886, sensitivity 0.583. Accuracy target 0.90 not met. Details in `docs/experiments.md` and `docs/runs/baseline_tvt.json`.
+- Tests: 6 synthetic-data tests for the 3-way split, threshold picker, metrics and bootstrap (20 total).
+
 ## Unreleased (branch `feat/grouped-default-and-training`)
 - `grouped` is now the default split in `make_split()` and `--split`; `image` stays selectable. Tests, README, MODEL_CARD, CLAUDE.md and overview updated to match.
 - Full training run (grouped default, seed 42, 10 max epochs): early stop at epoch 8, best = epoch 5. Grouped val (selection set, optimistic): accuracy 0.878, balanced accuracy 0.745, AUC 0.881, melanoma sensitivity 0.574, specificity 0.916. Added `scripts/eval_grouped.py` and `docs/eval_grouped.json`. MODEL_CARD results filled.

@@ -81,6 +81,30 @@ def make_split(df, mode="grouped", seed=42):
     raise ValueError(f"Unknown split mode: {mode!r}")
 
 
+def make_split_tvt(df, seed=42, n_folds=20, n_test_folds=3, n_val_folds=3):
+    """Return (train_idx, val_idx, test_idx) as positional indices into df.
+
+    Lesion-grouped 3-way split, about 70/15/15 (14 / 3 / 3 of 20 folds).
+    StratifiedGroupKFold(n_splits=20) assigns every lesion to exactly one fold, so
+    no lesion can appear in two splits. Stratified on dx (7 classes), which also
+    balances melanoma. Deterministic for a fixed seed.
+    The test indices must be used once, for the final evaluation only.
+    """
+    per_lesion_dx = df.groupby("lesion_id")["dx"].nunique()
+    if (per_lesion_dx > 1).any():
+        raise ValueError("A lesion_id maps to more than one dx; cannot stratify by lesion")
+    fold_of = np.full(len(df), -1)
+    sgkf = StratifiedGroupKFold(n_splits=n_folds, shuffle=True, random_state=seed)
+    for k, (_, fold_idx) in enumerate(sgkf.split(np.zeros(len(df)), df["dx"].values,
+                                                 groups=df["lesion_id"].values)):
+        fold_of[fold_idx] = k
+    assert (fold_of >= 0).all()
+    test_idx = np.where(fold_of < n_test_folds)[0]
+    val_idx = np.where((fold_of >= n_test_folds) & (fold_of < n_test_folds + n_val_folds))[0]
+    train_idx = np.where(fold_of >= n_test_folds + n_val_folds)[0]
+    return list(train_idx), list(val_idx), list(test_idx)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Train ResNet-18 melanoma classifier on HAM10000")
     parser.add_argument("--img-dir",    default="data/images",
@@ -93,10 +117,16 @@ def main():
     parser.add_argument("--patience",   type=int,   default=3,    help="Early-stopping patience (val loss)")
     parser.add_argument("--batch-size", type=int,   default=32,   help="Batch size")
     parser.add_argument("--lr",         type=float, default=1e-4, help="Adam learning rate")
-    parser.add_argument("--split",      choices=["image", "grouped"], default="grouped",
+    parser.add_argument("--split",      choices=["image", "grouped", "grouped_tvt"], default="grouped",
                         help="grouped: stratified 80/20 grouped by lesion_id, no lesion leakage (default). "
+                             "grouped_tvt: lesion-grouped ~70/15/15 train/val/test (experiments flow; "
+                             "pass explicitly). "
                              "image: stratified image-level 80/20 (legacy; lesions can span train and val)")
+    parser.add_argument("--seed",       type=int,   default=42,   help="Seed for torch, numpy and the split")
     args = parser.parse_args()
+
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
 
     os.makedirs(args.ckpt_dir, exist_ok=True)
 
@@ -125,8 +155,17 @@ def main():
 
     df_valid = pd.DataFrame(valid_rows).reset_index(drop=True)
     # ── Stratified 80/20 split (lesion-grouped by default; --split image) ────
-    train_idx, val_idx = make_split(df_valid, mode=args.split)
-    print(f"Split: {args.split}")
+    # The test indices (grouped_tvt only) are never loaded here: test is for evaluate.py, once.
+    if args.split == "grouped_tvt":
+        train_idx, val_idx, _test_idx = make_split_tvt(df_valid, seed=args.seed)
+        split_rows = df_valid[["image_id", "lesion_id", "dx"]].copy()
+        split_rows["split"] = "train"
+        split_rows.iloc[val_idx, split_rows.columns.get_loc("split")] = "val"
+        split_rows.iloc[_test_idx, split_rows.columns.get_loc("split")] = "test"
+        split_rows.to_csv(os.path.join(args.ckpt_dir, "split_manifest.csv"), index=False)
+    else:
+        train_idx, val_idx = make_split(df_valid, mode=args.split, seed=args.seed)
+    print(f"Split: {args.split} (seed {args.seed})")
 
     train_df    = df_valid.iloc[train_idx]
     train_paths = [valid_paths[i] for i in train_idx]
