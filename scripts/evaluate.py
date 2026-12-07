@@ -57,10 +57,9 @@ def load_tvt_split(img_dir, csv, seed=42):
     return df, paths, {"train": tr, "val": va, "test": te}
 
 
-def predict_probs(ckpt, df, paths, batch_size=32):
+def predict_probs(ckpt, df, paths, arch="resnet18", batch_size=32):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = models.resnet18(weights=None)
-    model.fc = nn.Linear(model.fc.in_features, 2)
+    model = TM.build_model(arch, pretrained=False)
     model.load_state_dict(torch.load(ckpt, map_location=device))
     model = model.to(device).eval()
     loader = DataLoader(TM.SkinDataset(df, paths, TM.val_transforms),
@@ -164,6 +163,8 @@ def main():
     ap.add_argument("--out", required=True, help="JSON results file (created or updated)")
     ap.add_argument("--sens-target", type=float, default=0.65)
     ap.add_argument("--boot", type=int, default=2000)
+    ap.add_argument("--arch", choices=TM.ARCHS, default="resnet18")
+    ap.add_argument("--split-seed", type=int, default=42, help="Must match the training run split seed (default 42)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--test", action="store_true",
                     help="Also evaluate TEST. Run once per final candidate; refused if already done.")
@@ -176,10 +177,10 @@ def main():
     if args.test and "test" in result:
         sys.exit(f"Refusing: {args.out} already has a test evaluation. Test is evaluated once.")
 
-    df, paths, sp = load_tvt_split(args.img_dir, args.csv, seed=args.seed)
+    df, paths, sp = load_tvt_split(args.img_dir, args.csv, seed=args.split_seed)
     y_val, les_val, val_df = split_arrays(df, sp["val"])
     val_paths = [paths[i] for i in sp["val"]]
-    p_val = predict_probs(args.ckpt, val_df, val_paths)
+    p_val = predict_probs(args.ckpt, val_df, val_paths, args.arch)
 
     t_val = threshold_for_sensitivity(y_val, p_val, args.sens_target)
     if t_val is None:
@@ -190,8 +191,10 @@ def main():
 
     result.update({
         "checkpoint": os.path.relpath(args.ckpt, ROOT).replace("\\", "/"),
+        "arch": args.arch,
+        "split_seed": args.split_seed,
         "split": "grouped_tvt (make_split_tvt, seed %d, 20 StratifiedGroupKFold folds: "
-                 "3 test, 3 val, 14 train)" % args.seed,
+                 "3 test, 3 val, 14 train)" % args.split_seed,
         "threshold_rule": t_note,
         "threshold_selected_on": "val",
         "val_threshold": t_val,
@@ -212,7 +215,7 @@ def main():
     if args.test:
         y_te, les_te, te_df = split_arrays(df, sp["test"])
         te_paths = [paths[i] for i in sp["test"]]
-        p_te = predict_probs(args.ckpt, te_df, te_paths)
+        p_te = predict_probs(args.ckpt, te_df, te_paths, args.arch)
         result["test_n_lesions"] = int(len(np.unique(les_te)))
         result["test"] = {
             "at_0.5": metrics(y_te, p_te, 0.5),

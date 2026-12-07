@@ -225,3 +225,10 @@ def test_strong_augmentation_output_shape_and_dtype():
     img = Image.new("RGB", (100, 80), (120, 60, 30))
     out = Training_Model.strong_train_transforms(img)
     assert out.shape == (3, 224, 224) and out.dtype == torch.float32
+
+
+@pytest.mark.parametrize("arch", Training_Model.ARCHS)
+def test_build_model_has_two_class_head(arch):
+    m = Training_Model.build_model(arch, pretrained=False)
+    out = m(torch.randn(1, 3, 224, 224))
+    assert out.shape == (1, 2)

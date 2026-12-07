@@ -128,6 +128,31 @@ def make_split_tvt(df, seed=42, n_folds=20, n_test_folds=3, n_val_folds=3):
     return list(train_idx), list(val_idx), list(test_idx)
 
 
+ARCHS = ["resnet18", "resnet50", "efficientnet_b0", "efficientnet_b3"]
+
+
+def build_model(arch, pretrained=True):
+    """ImageNet-pretrained backbone (torchvision DEFAULT weights) with a 2-class head.
+
+    Weights come from the normal torch hub cache (official download.pytorch.org URLs).
+    """
+    if arch not in ARCHS:
+        raise ValueError(f"Unknown arch: {arch!r}")
+    if arch == "resnet18":
+        m = models.resnet18(weights=models.ResNet18_Weights.DEFAULT if pretrained else None)
+        m.fc = nn.Linear(m.fc.in_features, 2)
+    elif arch == "resnet50":
+        m = models.resnet50(weights=models.ResNet50_Weights.DEFAULT if pretrained else None)
+        m.fc = nn.Linear(m.fc.in_features, 2)
+    elif arch == "efficientnet_b0":
+        m = models.efficientnet_b0(weights=models.EfficientNet_B0_Weights.DEFAULT if pretrained else None)
+        m.classifier[-1] = nn.Linear(m.classifier[-1].in_features, 2)
+    else:
+        m = models.efficientnet_b3(weights=models.EfficientNet_B3_Weights.DEFAULT if pretrained else None)
+        m.classifier[-1] = nn.Linear(m.classifier[-1].in_features, 2)
+    return m
+
+
 def main():
     parser = argparse.ArgumentParser(description="Train ResNet-18 melanoma classifier on HAM10000")
     parser.add_argument("--img-dir",    default="data/images",
@@ -145,7 +170,10 @@ def main():
                              "grouped_tvt: lesion-grouped ~70/15/15 train/val/test (experiments flow; "
                              "pass explicitly). "
                              "image: stratified image-level 80/20 (legacy; lesions can span train and val)")
-    parser.add_argument("--seed",       type=int,   default=42,   help="Seed for torch, numpy and the split")
+    parser.add_argument("--seed",       type=int,   default=42,   help="Seed for torch and numpy (init, sampler, augmentation). Does NOT change the split.")
+    parser.add_argument("--split-seed", type=int,   default=42,   help="Seed for the lesion-grouped split. Keep at 42 for all experiments so every seed shares one split.")
+    parser.add_argument("--arch",       choices=ARCHS, default="resnet18",
+                        help="Backbone (ImageNet-pretrained). Default resnet18 (baseline).")
     parser.add_argument("--loss",       choices=["ce", "weighted_ce", "focal"], default="ce",
                         help="ce: unweighted cross-entropy (default, baseline). weighted_ce: inverse-frequency "
                              "class weights on top of the sampler. focal: focal loss gamma=2")
@@ -185,15 +213,15 @@ def main():
     # ── Stratified 80/20 split (lesion-grouped by default; --split image) ────
     # The test indices (grouped_tvt only) are never loaded here: test is for evaluate.py, once.
     if args.split == "grouped_tvt":
-        train_idx, val_idx, _test_idx = make_split_tvt(df_valid, seed=args.seed)
+        train_idx, val_idx, _test_idx = make_split_tvt(df_valid, seed=args.split_seed)
         split_rows = df_valid[["image_id", "lesion_id", "dx"]].copy()
         split_rows["split"] = "train"
         split_rows.iloc[val_idx, split_rows.columns.get_loc("split")] = "val"
         split_rows.iloc[_test_idx, split_rows.columns.get_loc("split")] = "test"
         split_rows.to_csv(os.path.join(args.ckpt_dir, "split_manifest.csv"), index=False)
     else:
-        train_idx, val_idx = make_split(df_valid, mode=args.split, seed=args.seed)
-    print(f"Split: {args.split} (seed {args.seed})")
+        train_idx, val_idx = make_split(df_valid, mode=args.split, seed=args.split_seed)
+    print(f"Split: {args.split} (split seed {args.split_seed}, train seed {args.seed})")
 
     train_df    = df_valid.iloc[train_idx]
     train_paths = [valid_paths[i] for i in train_idx]
@@ -220,8 +248,7 @@ def main():
     val_loader    = DataLoader(val_dataset,   batch_size=args.batch_size, shuffle=False)
 
     # ── Model ─────────────────────────────────────────────────────────────────
-    model    = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)
-    model.fc = nn.Linear(model.fc.in_features, 2)
+    model    = build_model(args.arch)
     model    = model.to(device)
 
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
