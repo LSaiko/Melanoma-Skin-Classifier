@@ -34,6 +34,8 @@ Checkpoints and logs are not committed (gitignored).
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | baseline_grouped (prior, pre-tvt) | - | 1dcfc8f | ResNet-18, grouped 80/20, seed unset | 5 | 0.878 | 0.574 | - | - | - | not measured | not measured | Reference only (grouped val = selection set). From `checkpoints/train_grouped.log`. |
 | baseline_tvt | 2026-12-06 21:01 (ends 21:09) | feat/test-split-and-improve (this branch) | ResNet-18 ImageNet init, Adam 1e-4, bs 32, 10 max ep, patience 3, grouped_tvt, seed 42, unchanged recipe | 3 (val loss 0.2539) | 0.9029 | 0.578 | 0.2979 (highest val t with sens >= 0.65) | 0.8796 | 0.651 | 0.8696 (CI 0.848-0.890) | 0.679 (CI 0.581-0.772) | Early stop at epoch 6. Test @0.5: acc 0.886 (CI 0.866-0.906), sens 0.583 (CI 0.486-0.680), AUC 0.892. Test AUC 0.892 (CI 0.862-0.920). Full JSON: docs/runs/baseline_tvt.json. Test evaluated once. |
+| wce_tvt (class-weighted CE) | ~21:11 (ends ~21:20) | (this branch) | ResNet-18, loss weighted_ce (inverse-frequency weights 0.5625 / 4.4987 on top of the sampler), aug base, bs 32, seed 42, otherwise unchanged | 3 (val loss 0.5078) | 0.7844 | 0.861 | 0.9177 | 0.8995 | 0.651 | not run (not a final candidate) | not run | Early stop at epoch 6. Val AUC 0.911. Checkpoint selected by weighted val loss. Val-only, see docs/runs/wce.json. |
+| aug_strong_tvt (strong torchvision aug) | ~21:20 (ends ~21:29) | (this branch) | ResNet-18, aug strong (RandomResizedCrop 0.6-1.0, rotation 90, ColorJitter 0.3/0.3/0.2/0.05), loss ce, bs 32, seed 42 | 8 (val loss 0.2694) | 0.8862 | 0.633 | 0.4953 | 0.8882 | 0.651 | not run (not a final candidate) | not run | Ran all 10 epochs, no early stop. Val AUC 0.902. Val-only, see docs/runs/aug_strong.json. |
 
 ## Baseline result (grouped_tvt, ResNet-18, unchanged recipe)
 
@@ -107,3 +109,39 @@ Notes:
 - Per-run time is roughly 8-12 min for ResNet-18 scale and up to about 20 min for EfficientNet-B3. Estimates are dominated by CPU decode with num_workers=0 (per the setting). Raising num_workers would speed things up but changes the recipe's runtime, so it was not done.
 - Weights needed for Phase B: torchvision ImageNet weights for resnet50, efficientnet_b0 and efficientnet_b3 (downloads, need explicit user approval). The benchmark used random init and no downloads.
 - EfficientNet-B3 at bs 32 does not fit 8 GB, so Phase B B3 runs use bs 16, which changes batch size and LR scaling. This is a documented deviation.
+
+## Step 1 and 2 and 3 results (val only; test NOT evaluated for these candidates)
+
+Val accuracy and sensitivity at the val-chosen threshold (highest val threshold with val mel sens >= 0.65):
+
+| run | val threshold | val acc | val mel sens | val mel spec | val AUC | val bal acc |
+|---|---|---|---|---|---|---|
+| baseline (CE, base aug) | 0.2979 | 0.8796 | 0.6506 | 0.9080 | 0.9055 | 0.7793 |
+| class-weighted CE | 0.9177 | 0.8995 | 0.6506 | 0.9304 | 0.9110 | 0.7905 |
+| strong aug (CE) | 0.4953 | 0.8882 | 0.6506 | 0.9177 | 0.9024 | 0.7842 |
+
+Val sensitivity vs specificity vs accuracy frontier (thresholds 0.05 to 0.95, val only):
+
+| t | baseline sens / spec / acc | class-weighted CE sens / spec / acc | strong aug sens / spec / acc |
+|---|---|---|---|
+| 0.05 | 0.873 / 0.789 / 0.798 | 0.982 / 0.571 / 0.617 | 0.940 / 0.658 / 0.689 |
+| 0.10 | 0.831 / 0.832 / 0.832 | 0.952 / 0.614 / 0.651 | 0.904 / 0.722 / 0.742 |
+| 0.15 | 0.741 / 0.858 / 0.845 | 0.946 / 0.648 / 0.681 | 0.843 / 0.759 / 0.768 |
+| 0.20 | 0.717 / 0.873 / 0.856 | 0.934 / 0.672 / 0.701 | 0.837 / 0.797 / 0.801 |
+| 0.25 | 0.681 / 0.886 / 0.863 | 0.916 / 0.689 / 0.714 | 0.789 / 0.828 / 0.824 |
+| 0.30 | 0.645 / 0.908 / 0.879 | 0.898 / 0.706 / 0.727 | 0.759 / 0.851 / 0.841 |
+| 0.35 | 0.614 / 0.918 / 0.885 | 0.892 / 0.728 / 0.747 | 0.735 / 0.876 / 0.860 |
+| 0.40 | 0.590 / 0.926 / 0.889 | 0.880 / 0.742 / 0.757 | 0.699 / 0.893 / 0.872 |
+| 0.45 | 0.590 / 0.934 / 0.896 | 0.867 / 0.760 / 0.772 | 0.681 / 0.910 / 0.885 |
+| 0.50 | 0.578 / 0.943 / 0.903 | 0.861 / 0.775 / 0.784 | 0.633 / 0.918 / 0.886 |
+| 0.55 | 0.554 / 0.951 / 0.907 | 0.837 / 0.785 / 0.790 | 0.620 / 0.930 / 0.896 |
+| 0.60 | 0.530 / 0.958 / 0.911 | 0.831 / 0.800 / 0.804 | 0.572 / 0.938 / 0.898 |
+| 0.65 | 0.494 / 0.962 / 0.910 | 0.819 / 0.820 / 0.820 | 0.536 / 0.944 / 0.899 |
+| 0.70 | 0.482 / 0.968 / 0.914 | 0.813 / 0.841 / 0.838 | 0.518 / 0.952 / 0.904 |
+| 0.75 | 0.470 / 0.975 / 0.919 | 0.789 / 0.858 / 0.850 | 0.476 / 0.962 / 0.908 |
+| 0.80 | 0.452 / 0.981 / 0.923 | 0.765 / 0.880 / 0.867 | 0.434 / 0.971 / 0.912 |
+| 0.85 | 0.416 / 0.985 / 0.922 | 0.729 / 0.897 / 0.878 | 0.380 / 0.976 / 0.910 |
+| 0.90 | 0.398 / 0.990 / 0.924 | 0.687 / 0.919 / 0.894 | 0.283 / 0.985 / 0.908 |
+| 0.95 | 0.319 / 0.994 / 0.919 | 0.584 / 0.951 / 0.911 | 0.235 / 0.995 / 0.911 |
+
+Selection on val: class-weighted CE is best at the val-chosen sensitivity point (val acc 0.8995, sens 0.651, spec 0.930), ahead of strong aug (0.8882) and the baseline (0.8796). Val accuracy 0.90 is not reached by any of the three; class-weighted CE is 0.0005 short. Not yet evaluated on test (not a final candidate).

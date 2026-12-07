@@ -206,3 +206,22 @@ def test_bootstrap_ci_is_ordered_and_brackets_point_estimate():
     lo, hi = ci["accuracy"]["ci95"]
     point = evaluate.metrics(y, p, 0.5)["accuracy"]
     assert lo <= point <= hi and ci["_resampling_unit"] == "lesion_id"
+
+
+def test_focal_loss_with_gamma_zero_equals_cross_entropy():
+    logits = torch.randn(8, 2)
+    y = torch.randint(0, 2, (8,))
+    assert torch.allclose(Training_Model.FocalLoss(gamma=0.0)(logits, y),
+                          nn.CrossEntropyLoss()(logits, y), atol=1e-6)
+
+
+def test_focal_loss_downweights_easy_examples():
+    logits = torch.tensor([[5.0, -5.0]])  # confident and correct for class 0
+    y = torch.tensor([0])
+    assert Training_Model.FocalLoss(gamma=2.0)(logits, y) < nn.CrossEntropyLoss()(logits, y)
+
+
+def test_strong_augmentation_output_shape_and_dtype():
+    img = Image.new("RGB", (100, 80), (120, 60, 30))
+    out = Training_Model.strong_train_transforms(img)
+    assert out.shape == (3, 224, 224) and out.dtype == torch.float32

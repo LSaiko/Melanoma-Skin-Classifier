@@ -40,6 +40,29 @@ train_transforms = transforms.Compose([
                          std=[0.229, 0.224, 0.225])
 ])
 
+# Stronger torchvision-only augmentation (--aug strong). Eval transforms are unchanged.
+strong_train_transforms = transforms.Compose([
+    transforms.RandomResizedCrop((224, 224), scale=(0.6, 1.0)),
+    transforms.RandomHorizontalFlip(),
+    transforms.RandomVerticalFlip(),
+    transforms.RandomRotation(90),
+    transforms.ColorJitter(brightness=0.3, contrast=0.3, saturation=0.2, hue=0.05),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                         std=[0.229, 0.224, 0.225])
+])
+
+class FocalLoss(nn.Module):
+    """Multi-class focal loss (Lin et al. 2017), no alpha; gamma controls down-weighting of easy examples."""
+    def __init__(self, gamma=2.0):
+        super().__init__()
+        self.gamma = gamma
+
+    def forward(self, logits, target):
+        logp = torch.log_softmax(logits, dim=1).gather(1, target[:, None]).squeeze(1)
+        p = logp.exp()
+        return (-((1 - p) ** self.gamma) * logp).mean()
+
 val_transforms = transforms.Compose([
     transforms.Resize((224, 224)),
     transforms.ToTensor(),
@@ -123,6 +146,11 @@ def main():
                              "pass explicitly). "
                              "image: stratified image-level 80/20 (legacy; lesions can span train and val)")
     parser.add_argument("--seed",       type=int,   default=42,   help="Seed for torch, numpy and the split")
+    parser.add_argument("--loss",       choices=["ce", "weighted_ce", "focal"], default="ce",
+                        help="ce: unweighted cross-entropy (default, baseline). weighted_ce: inverse-frequency "
+                             "class weights on top of the sampler. focal: focal loss gamma=2")
+    parser.add_argument("--aug",        choices=["base", "strong"], default="base",
+                        help="base: baseline torchvision transforms (default). strong: stronger torchvision set")
     args = parser.parse_args()
 
     torch.manual_seed(args.seed)
@@ -185,7 +213,8 @@ def main():
     non_mel_count = len(train_labels) - mel_count
     print(f"Class balance — Melanoma: {mel_count} | Non-Melanoma: {non_mel_count}")
 
-    train_dataset = SkinDataset(train_df, train_paths, transform=train_transforms)
+    train_tfm     = strong_train_transforms if args.aug == "strong" else train_transforms
+    train_dataset = SkinDataset(train_df, train_paths, transform=train_tfm)
     val_dataset   = SkinDataset(val_df,   val_paths,   transform=val_transforms)
     train_loader  = DataLoader(train_dataset, batch_size=args.batch_size, sampler=sampler)
     val_loader    = DataLoader(val_dataset,   batch_size=args.batch_size, shuffle=False)
@@ -196,7 +225,16 @@ def main():
     model    = model.to(device)
 
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
-    loss_fn   = nn.CrossEntropyLoss()
+    if args.loss == "weighted_ce":
+        w = torch.tensor(len(train_labels) / (2.0 * class_counts), dtype=torch.float32, device=device)
+        loss_fn = nn.CrossEntropyLoss(weight=w)
+        print(f"Loss: weighted CE, class weights {w.tolist()}")
+    elif args.loss == "focal":
+        loss_fn = FocalLoss(gamma=2.0)
+        print("Loss: focal (gamma=2)")
+    else:
+        loss_fn = nn.CrossEntropyLoss()
+    print(f"Augmentation: {args.aug}")
 
     # ── Training loop ─────────────────────────────────────────────────────────
     best_val_loss = float("inf")
