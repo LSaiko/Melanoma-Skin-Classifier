@@ -1,0 +1,12 @@
+{
+  "efficientnet_b3_300": {
+    "resolution": 300,
+    "batch_size": 16,
+    "iters_timed": 30,
+    "train_step_s": 0.1296,
+    "load_batch_s": 0.0717,
+    "peak_gpu_gb_fp32": 5.23,
+    "est_epoch_s_train_only": 56.9,
+    "iters_per_epoch": 439
+  }
+}

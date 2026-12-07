@@ -1,0 +1,57 @@
+{
+  "split_mode": "grouped_tvt",
+  "seed": 42,
+  "n_images_valid": 10015,
+  "splits": {
+    "train": {
+      "images": 7009,
+      "lesions": 5230,
+      "melanoma_images": 779,
+      "melanoma_lesions": 430,
+      "dx_counts": {
+        "akiec": 228,
+        "bcc": 359,
+        "bkl": 769,
+        "df": 80,
+        "mel": 779,
+        "nv": 4694,
+        "vasc": 100
+      }
+    },
+    "val": {
+      "images": 1503,
+      "lesions": 1122,
+      "melanoma_images": 166,
+      "melanoma_lesions": 92,
+      "dx_counts": {
+        "akiec": 50,
+        "bcc": 77,
+        "bkl": 165,
+        "df": 18,
+        "mel": 166,
+        "nv": 1006,
+        "vasc": 21
+      }
+    },
+    "test": {
+      "images": 1503,
+      "lesions": 1118,
+      "melanoma_images": 168,
+      "melanoma_lesions": 92,
+      "dx_counts": {
+        "akiec": 49,
+        "bcc": 78,
+        "bkl": 165,
+        "df": 17,
+        "mel": 168,
+        "nv": 1005,
+        "vasc": 21
+      }
+    }
+  },
+  "lesion_overlap": {
+    "train_val": 0,
+    "train_test": 0,
+    "val_test": 0
+  }
+}

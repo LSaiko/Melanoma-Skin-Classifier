@@ -1,0 +1,181 @@
+# Experiments log
+
+Every attempt is recorded, including failures. Numbers come only from training logs
+(`checkpoints/<run>/train.log`, `training_history.json`) or eval JSON in `docs/runs/`.
+Checkpoints and logs are not committed (gitignored).
+
+## Split and protocol
+
+- Split: `grouped_tvt` (new in `Training_Model.py`, `make_split_tvt`): lesion-grouped
+  ~70/15/15 train/val/test, StratifiedGroupKFold(20 folds, seed 42) stratified on dx,
+  3 folds test, 3 folds val, 14 folds train. Manifest: `docs/split_manifest_tvt.csv`;
+  summary: `docs/split_summary_tvt.json`.
+- Split sizes (valid images 10015, lesions 7470):
+
+| split | images | lesions | melanoma images | melanoma lesions |
+|---|---|---|---|---|
+| train | 7009 | 5230 | 779 | 430 |
+| val   | 1503 | 1122 | 166 | 92 |
+| test  | 1503 | 1118 | 168 | 92 |
+
+  Lesion overlap between splits: 0 / 0 / 0.
+- Selection: checkpoint (early stopping on val loss) and decision threshold
+  (`scripts/evaluate.py`, highest threshold with val melanoma sensitivity >= 0.65) use VAL only.
+- Test: evaluated once per final candidate with `scripts/evaluate.py --test`. Never used for tuning.
+- Metrics: image-level. 95% CIs: percentile bootstrap over lesion_id, B=2000, seed 42.
+- Targets (owner): accuracy >= 0.90 AND melanoma sensitivity >= 0.65, both on TEST.
+  A majority-class predictor scores about 0.889 accuracy on this data (melanoma ~11%),
+  so the two targets may conflict.
+- Single-run caveat: one seed per recipe unless stated. Seed-to-seed variation is not yet measured.
+
+## Results table
+
+| run | ET start | commit | config | best epoch | val acc @0.5 | val mel sens @0.5 | val threshold | val acc @t | val mel sens @t | test acc @t | test mel sens @t | status / notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline_grouped (prior, pre-tvt) | - | 1dcfc8f | ResNet-18, grouped 80/20, seed unset | 5 | 0.878 | 0.574 | - | - | - | not measured | not measured | Reference only (grouped val = selection set). From `checkpoints/train_grouped.log`. |
+| baseline_tvt | 2026-12-06 21:01 (ends 21:09) | feat/test-split-and-improve (this branch) | ResNet-18 ImageNet init, Adam 1e-4, bs 32, 10 max ep, patience 3, grouped_tvt, seed 42, unchanged recipe | 3 (val loss 0.2539) | 0.9029 | 0.578 | 0.2979 (highest val t with sens >= 0.65) | 0.8796 | 0.651 | 0.8696 (CI 0.848-0.890) | 0.679 (CI 0.581-0.772) | Early stop at epoch 6. Test @0.5: acc 0.886 (CI 0.866-0.906), sens 0.583 (CI 0.486-0.680), AUC 0.892. Test AUC 0.892 (CI 0.862-0.920). Full JSON: docs/runs/baseline_tvt.json. Test evaluated once. |
+| wce_tvt (class-weighted CE) | ~21:11 (ends ~21:20) | (this branch) | ResNet-18, loss weighted_ce (inverse-frequency weights 0.5625 / 4.4987 on top of the sampler), aug base, bs 32, seed 42, otherwise unchanged | 3 (val loss 0.5078) | 0.7844 | 0.861 | 0.9177 | 0.8995 | 0.651 | not run (not a final candidate) | not run | Early stop at epoch 6. Val AUC 0.911. Checkpoint selected by weighted val loss. Val-only, see docs/runs/wce.json. |
+| effb3_wce_s43 (fixed split, rerun) | rerun (log ends 22:35) | (this branch) | EfficientNet-B3 bs16 weighted CE, split seed 42, train seed 43 | 6 (val loss 0.2585) | 0.9009 | 0.614 | 0.4683 | 0.9015 | 0.651 | not run | not run | Val-only seed check. Val AUC 0.9263. |
+| effb3_wce_s44 (fixed split, rerun) | rerun (log ends 22:46) | (this branch) | EfficientNet-B3 bs16 weighted CE, split seed 42, train seed 44 | 7 (val loss 0.2959) | 0.8955 | 0.602 | 0.3885 | 0.8849 | 0.651 | not run | not run | Val-only seed check. Val AUC 0.9170. |
+| INVALID effb3_wce_s43 and effb3_wce_s44 (first attempt) | ~22:03 to ~22:50 | (this branch, before fix) | EfficientNet-B3 bs16 weighted CE, seeds 43/44 | - | - | - | - | - | - | - | - | FAILURE, discarded. The trainer and evaluator tied the lesion split to --seed, so seeds 43/44 trained on a different split from the evaluator (default 42). Their 'val' sets overlapped their own training data (val AUC ~0.97 at eval vs ~0.87 in the training log). Fixed by adding --split-seed (default 42, fixed for all runs). Quarantined as checkpoints/INVALID_split_effb3_wce_s43, _s44 and docs/runs/INVALID_split_effb3_wce_s4{3,4}.json. Not used in any result. |
+| aug_strong_tvt (strong torchvision aug) | ~21:20 (ends ~21:29) | (this branch) | ResNet-18, aug strong (RandomResizedCrop 0.6-1.0, rotation 90, ColorJitter 0.3/0.3/0.2/0.05), loss ce, bs 32, seed 42 | 8 (val loss 0.2694) | 0.8862 | 0.633 | 0.4953 | 0.8882 | 0.651 | not run (not a final candidate) | not run | Ran all 10 epochs, no early stop. Val AUC 0.902. Val-only, see docs/runs/aug_strong.json. |
+| r50_wce_s42 (ResNet-50, weighted CE) | ~21:33 (ends 21:40) | (this branch) | ResNet-50 ImageNet init (IMAGENET1K_V2), weighted_ce, aug base, bs 32, 224px, seed 42 | 4 (val loss 0.2916); early stop epoch 7 | 0.9002 | 0.578 | 0.3536 | 0.8909 | 0.651 | not run | not run | Val-only (not final). Val AUC 0.914, spec 0.921. |
+| effb0_wce_s42 (EfficientNet-B0, weighted CE) | ~21:40 (ends 21:48) | (this branch) | EfficientNet-B0 ImageNet init (IMAGENET1K_V1), weighted_ce, aug base, bs 32, 224px, seed 42 | 8 (val loss 0.3166); ran all 10 epochs, no early stop | 0.8922 | 0.657 | 0.5711 | 0.8989 | 0.651 | not run | not run | Val-only (not final). Val AUC 0.910, spec 0.930. |
+| effb3_wce_s42 (EfficientNet-B3, weighted CE, bs16 deviation) | ~21:49 (ends 22:00) | (this branch) | EfficientNet-B3 ImageNet init (IMAGENET1K_V1), weighted_ce, aug base, bs 16 (confound: bs32 does not fit 8 GB), 224px input (not native 300), seed 42 | 6 (val loss 0.2857); early stop epoch 9 | 0.8916 | 0.735 | 0.7565 | 0.9102 | 0.651 | not run | not run | Val-only (not final). Val AUC 0.929, spec 0.942. |
+
+## Baseline result (grouped_tvt, ResNet-18, unchanged recipe)
+
+Source: `checkpoints/exp_baseline_tvt/train.log` (training) and `docs/runs/baseline_tvt.json` (evaluation).
+Best checkpoint = epoch 3 by val loss (0.2539). Early stopping at epoch 6.
+
+Val (1503 images, 1122 lesions) at t=0.5: accuracy 0.903, balanced 0.761, AUC 0.906, melanoma sens 0.578, spec 0.943.
+Val at val-chosen t=0.2979: accuracy 0.880, balanced 0.779, sens 0.651, spec 0.908.
+
+Test (1503 images, 1118 lesions), evaluated once:
+
+| operating point | accuracy (95% CI) | melanoma sens (95% CI) | melanoma spec | AUC (95% CI) |
+|---|---|---|---|---|
+| t = 0.5 | 0.886 (0.866-0.906) | 0.583 (0.486-0.680) | 0.924 | 0.892 (0.862-0.920) |
+| t = 0.2979 (val-chosen) | 0.870 (0.848-0.890) | 0.679 (0.581-0.772) | 0.894 | 0.892 (0.862-0.920) |
+
+Target status on TEST (accuracy >= 0.90 AND melanoma sens >= 0.65):
+- Accuracy target: NOT met at either point (0.886 and 0.870; CIs both sit below 0.90).
+- Sensitivity target: met at the val-chosen point (0.679), but the CI lower bound is 0.581, so the result is not robust. Not met at t=0.5.
+- Combined target: NOT met.
+- Single run, single seed. Seed variation is not yet measured. CIs are lesion-bootstrap, not a seed CI.
+
+Note: the test evaluation of the baseline is a measurement of the unchanged recipe, not a tuning step. Later candidates still get one test evaluation each, chosen on val.
+
+## Benchmark (scripts/benchmark_configs.py, weights=None, fp32, num_workers=0)
+
+Measured on this machine (RTX 5060 8 GB, 30 timed iterations after 3 warm-up), `docs/benchmark_configs.json`
+and `docs/benchmark_configs_b16.json`:
+
+| config | bs | res | train step (s) | load per batch (s) | peak GPU (GB) | fits 8 GB |
+|---|---|---|---|---|---|---|
+| resnet18 | 32 | 224 | 0.043 | 0.139 | 0.97 | yes |
+| resnet50 | 32 | 224 | 0.122 | 0.139 | 3.20 | yes |
+| efficientnet_b0 | 32 | 224 | 0.070 | 0.138 | 3.09 | yes |
+| efficientnet_b3 | 32 | 300 | 4.185 | 0.149 | 10.25 | NO (spill, unusable) |
+| efficientnet_b3 | 16 | 300 | 0.130 | 0.072 | 5.23 | yes (bs 16) |
+
+Data loading dominates for the 224px backbones (num_workers=0 means load and step run in sequence).
+Calibration: the baseline run took about 8 minutes including the dataset scan for 7 epochs, so the
+observed epoch is about 60 s. Model estimate for ResNet-18: 220 batches x (0.139 + 0.043) + val ~7 s = 47 s, so
+the observed factor is about 1.27 (scan and overhead). Used in the estimates below.
+
+## Phase B plan and Eastern-time estimates (not started; awaiting coordinator go)
+
+Rules: each lever is judged on VAL only (checkpoint by val loss, threshold by val sensitivity >= 0.65).
+Test is evaluated once, for the final recipe only, and for the baseline already done. No test-based
+selection across levers.
+
+Estimated per run (epoch time x epochs; max 10 epochs, patience 3, so 4 to 10 epochs. Baseline
+took 7 epochs):
+
+| run | per epoch (est.) | 4-10 epochs (+ ~1 min scan) | ET if started 21:20 (typical 7 epochs) |
+|---|---|---|---|
+| ResNet-18 bs32 (lever: focal / class-weighted loss, stronger aug) | ~60 s | 5-11 min | ~21:29 (7 ep ~8 min) |
+| EfficientNet-B0 bs32 224 | ~67 s | 5-12 min | ~21:30 |
+| ResNet-50 bs32 224 | ~82 s | 6-14 min | ~21:31 |
+| EfficientNet-B3 bs16 300 | ~124 s | 9-21 min | ~21:35 |
+| Threshold sweep, TTA (eval only, on existing ckpt, val first) | - | ~1-3 min each | - |
+| Final recipe 3-seed check (seeds 42, 43, 44) | ~60-124 s | 3 x 5-12 min (ResNet-18 or chosen backbone) | ~22:00 if ResNet-18 |
+
+Sweep (sequential, one GPU job at a time, typical 7 epochs):
+- Melanoma val-threshold lever: eval-only, no training (~2 min), done first on baseline.
+- Loss lever (class-weighted or focal): 1 run, ~8 min.
+- Augmentation lever (stronger torchvision transforms): 1 run, ~8 min.
+- Backbone levers: EfficientNet-B0 ~9 min, ResNet-50 ~11 min, EfficientNet-B3 bs16 ~17 min.
+- TTA: eval-only, ~2 min.
+- 3-seed check of the final recipe: 3 x ~8-12 min.
+- Total: about 75-95 min of compute for the whole sweep (ET finish ~22:40-23:00 if started 21:20). Not counting coordinator review gaps.
+
+Notes:
+- Per-run time is roughly 8-12 min for ResNet-18 scale and up to about 20 min for EfficientNet-B3. Estimates are dominated by CPU decode with num_workers=0 (per the setting). Raising num_workers would speed things up but changes the recipe's runtime, so it was not done.
+- Weights needed for Phase B: torchvision ImageNet weights for resnet50, efficientnet_b0 and efficientnet_b3 (downloads, need explicit user approval). The benchmark used random init and no downloads.
+- EfficientNet-B3 at bs 32 does not fit 8 GB, so Phase B B3 runs use bs 16, which changes batch size and LR scaling. This is a documented deviation.
+
+## Step 1 and 2 and 3 results (val only; test NOT evaluated for these candidates)
+
+Val accuracy and sensitivity at the val-chosen threshold (highest val threshold with val mel sens >= 0.65):
+
+| run | val threshold | val acc | val mel sens | val mel spec | val AUC | val bal acc |
+|---|---|---|---|---|---|---|
+| baseline (CE, base aug) | 0.2979 | 0.8796 | 0.6506 | 0.9080 | 0.9055 | 0.7793 |
+| class-weighted CE | 0.9177 | 0.8995 | 0.6506 | 0.9304 | 0.9110 | 0.7905 |
+| strong aug (CE) | 0.4953 | 0.8882 | 0.6506 | 0.9177 | 0.9024 | 0.7842 |
+
+Val sensitivity vs specificity vs accuracy frontier (thresholds 0.05 to 0.95, val only):
+
+| t | baseline sens / spec / acc | class-weighted CE sens / spec / acc | strong aug sens / spec / acc |
+|---|---|---|---|
+| 0.05 | 0.873 / 0.789 / 0.798 | 0.982 / 0.571 / 0.617 | 0.940 / 0.658 / 0.689 |
+| 0.10 | 0.831 / 0.832 / 0.832 | 0.952 / 0.614 / 0.651 | 0.904 / 0.722 / 0.742 |
+| 0.15 | 0.741 / 0.858 / 0.845 | 0.946 / 0.648 / 0.681 | 0.843 / 0.759 / 0.768 |
+| 0.20 | 0.717 / 0.873 / 0.856 | 0.934 / 0.672 / 0.701 | 0.837 / 0.797 / 0.801 |
+| 0.25 | 0.681 / 0.886 / 0.863 | 0.916 / 0.689 / 0.714 | 0.789 / 0.828 / 0.824 |
+| 0.30 | 0.645 / 0.908 / 0.879 | 0.898 / 0.706 / 0.727 | 0.759 / 0.851 / 0.841 |
+| 0.35 | 0.614 / 0.918 / 0.885 | 0.892 / 0.728 / 0.747 | 0.735 / 0.876 / 0.860 |
+| 0.40 | 0.590 / 0.926 / 0.889 | 0.880 / 0.742 / 0.757 | 0.699 / 0.893 / 0.872 |
+| 0.45 | 0.590 / 0.934 / 0.896 | 0.867 / 0.760 / 0.772 | 0.681 / 0.910 / 0.885 |
+| 0.50 | 0.578 / 0.943 / 0.903 | 0.861 / 0.775 / 0.784 | 0.633 / 0.918 / 0.886 |
+| 0.55 | 0.554 / 0.951 / 0.907 | 0.837 / 0.785 / 0.790 | 0.620 / 0.930 / 0.896 |
+| 0.60 | 0.530 / 0.958 / 0.911 | 0.831 / 0.800 / 0.804 | 0.572 / 0.938 / 0.898 |
+| 0.65 | 0.494 / 0.962 / 0.910 | 0.819 / 0.820 / 0.820 | 0.536 / 0.944 / 0.899 |
+| 0.70 | 0.482 / 0.968 / 0.914 | 0.813 / 0.841 / 0.838 | 0.518 / 0.952 / 0.904 |
+| 0.75 | 0.470 / 0.975 / 0.919 | 0.789 / 0.858 / 0.850 | 0.476 / 0.962 / 0.908 |
+| 0.80 | 0.452 / 0.981 / 0.923 | 0.765 / 0.880 / 0.867 | 0.434 / 0.971 / 0.912 |
+| 0.85 | 0.416 / 0.985 / 0.922 | 0.729 / 0.897 / 0.878 | 0.380 / 0.976 / 0.910 |
+| 0.90 | 0.398 / 0.990 / 0.924 | 0.687 / 0.919 / 0.894 | 0.283 / 0.985 / 0.908 |
+| 0.95 | 0.319 / 0.994 / 0.919 | 0.584 / 0.951 / 0.911 | 0.235 / 0.995 / 0.911 |
+
+Selection on val: class-weighted CE is best at the val-chosen sensitivity point (val acc 0.8995, sens 0.651, spec 0.930), ahead of strong aug (0.8882) and the baseline (0.8796). Val accuracy 0.90 is not reached by any of the three; class-weighted CE is 0.0005 short. Not yet evaluated on test (not a final candidate).
+
+## Final candidate: EfficientNet-B3, bs16, class-weighted CE (seed 42), and 3-seed check
+
+Recipe: ImageNet-pretrained EfficientNet-B3 (torchvision IMAGENET1K_V1, official download), 2-class head, 224px input (NOT the native 300px), Adam lr 1e-4, batch size 16 (DEVIATION: bs32 does not fit 8 GB; confound: different batch size from the bs32 backbones and the ResNet-18 baseline), inverse-frequency class-weighted CE on top of the sampler (weights 0.5625 / 4.4987), base augmentation, grouped_tvt split with split seed 42 for all runs, train seeds 42/43/44 varying init, sampler and augmentation only. Checkpoint = best val loss (weighted). Threshold = highest val threshold with val melanoma sensitivity >= 0.65.
+
+Val (1503 images, 1122 lesions) at the val-chosen threshold, per seed:
+
+| seed | threshold | val acc | val mel sens | val mel spec | val AUC | val bal acc |
+|---|---|---|---|---|---|---|
+| 42 | 0.7565 | 0.9102 | 0.6506 | 0.9424 | 0.9292 | 0.7965 |
+| 43 | 0.4683 | 0.9015 | 0.6506 | 0.9327 | 0.9263 | 0.7916 |
+| 44 | 0.3885 | 0.8849 | 0.6506 | 0.9140 | 0.9170 | 0.7823 |
+| mean (sd, n-1) | | 0.8989 (0.0128) | 0.6506 (0.0000) | 0.9297 (0.0144) | 0.9242 (0.0063) | 0.7901 (0.0072) |
+
+Val: the 0.90 accuracy target is met by seed 42 only; the 3-seed mean is 0.8989. Sensitivity is 0.65 by construction (threshold chosen on val).
+
+TEST (evaluated ONCE, seed-42 candidate only, at the val-chosen threshold 0.7565; docs/runs/effb3_wce_s42.json):
+- Accuracy 0.8942 (95% lesion-bootstrap CI 0.876 to 0.912). Target 0.90: NOT met.
+- Melanoma sensitivity 0.6071 (CI 0.509 to 0.700). Target 0.65: NOT met.
+- Melanoma specificity 0.9303 (CI 0.915 to 0.946); AUC 0.9089 (CI 0.880 to 0.933); balanced accuracy 0.7687.
+- Confusion matrix (rows true non-mel, mel; cols pred): [[1242, 93], [66, 102]].
+- Combined target (acc >= 0.90 AND sens >= 0.65): NOT met on test.
+- For reference only, the fixed 0.5 operating point on the same single test evaluation: accuracy 0.8749 (CI 0.856 to 0.895), sensitivity 0.7083 (CI 0.613 to 0.793). Sensitivity 0.65 is met here, but accuracy is not, so no operating point on this run meets both on test.
+- Single seed evaluated on test; seed variance on test is not measured (seeds 43/44 were not test-evaluated, by design).
+
+Closest achievable operating points (from VAL only; val frontier in the JSON): the trade-off is steep. On val for seed 42, the chosen threshold gives higher accuracy (0.9102) than t=0.5 (0.8916). Test accuracy at the val-chosen point is 0.894, which is below 0.90.
+
+Honest conclusion: on TEST neither target is met for this recipe. The val accuracy 0.90 is met only by seed 42 (3-seed mean 0.8989), and the test accuracy falls short of 0.90 by about 0.006 at the chosen point. Ranking among backbones and losses was done on val. The majority-class predictor scores about 0.889 accuracy on this split, so the accuracy target leaves almost no headroom.

@@ -1,0 +1,357 @@
+{
+  "checkpoint": "checkpoints/exp_baseline_tvt/resnet18_best.pth",
+  "split": "grouped_tvt (make_split_tvt, seed 42, 20 StratifiedGroupKFold folds: 3 test, 3 val, 14 train)",
+  "threshold_rule": "highest val threshold with val melanoma sensitivity >= 0.65",
+  "threshold_selected_on": "val",
+  "val_threshold": 0.29786649346351624,
+  "val_at_0.5": {
+    "threshold": 0.5,
+    "n": 1503,
+    "n_melanoma": 166,
+    "accuracy": 0.9028609447771124,
+    "balanced_accuracy": 0.7607347865658596,
+    "auc_roc": 0.9055473952654297,
+    "melanoma_sensitivity": 0.5783132530120482,
+    "melanoma_specificity": 0.9431563201196709,
+    "melanoma_precision_ppv": 0.5581395348837209,
+    "non_melanoma_npv": 0.9474079639368895,
+    "confusion_matrix": {
+      "rows_true_cols_pred": [
+        [
+          1261,
+          76
+        ],
+        [
+          70,
+          96
+        ]
+      ],
+      "labels": [
+        "non_melanoma",
+        "melanoma"
+      ]
+    }
+  },
+  "val_at_val_threshold": {
+    "threshold": 0.297866,
+    "n": 1503,
+    "n_melanoma": 166,
+    "accuracy": 0.8795741849634066,
+    "balanced_accuracy": 0.7793027007055897,
+    "auc_roc": 0.9055473952654297,
+    "melanoma_sensitivity": 0.6506024096385542,
+    "melanoma_specificity": 0.9080029917726253,
+    "melanoma_precision_ppv": 0.4675324675324675,
+    "non_melanoma_npv": 0.9544025157232704,
+    "confusion_matrix": {
+      "rows_true_cols_pred": [
+        [
+          1214,
+          123
+        ],
+        [
+          58,
+          108
+        ]
+      ],
+      "labels": [
+        "non_melanoma",
+        "melanoma"
+      ]
+    },
+    "bootstrap_ci95": {
+      "accuracy": {
+        "ci95": [
+          0.8593,
+          0.8987
+        ],
+        "n_valid_resamples": 2000
+      },
+      "balanced_accuracy": {
+        "ci95": [
+          0.7333,
+          0.8199
+        ],
+        "n_valid_resamples": 2000
+      },
+      "auc_roc": {
+        "ci95": [
+          0.8778,
+          0.9302
+        ],
+        "n_valid_resamples": 2000
+      },
+      "melanoma_sensitivity": {
+        "ci95": [
+          0.5611,
+          0.7283
+        ],
+        "n_valid_resamples": 2000
+      },
+      "melanoma_specificity": {
+        "ci95": [
+          0.8893,
+          0.925
+        ],
+        "n_valid_resamples": 2000
+      },
+      "_B": 2000,
+      "_resampling_unit": "lesion_id"
+    }
+  },
+  "val_n_lesions": 1122,
+  "unit": "image-level metrics; CIs are lesion-level bootstrap",
+  "val_frontier": [
+    {
+      "t": 0.05,
+      "sensitivity": 0.8734939759036144,
+      "specificity": 0.7890800299177263,
+      "accuracy": 0.7984031936127745
+    },
+    {
+      "t": 0.1,
+      "sensitivity": 0.8313253012048193,
+      "specificity": 0.831712789827973,
+      "accuracy": 0.83166999334664
+    },
+    {
+      "t": 0.15,
+      "sensitivity": 0.7409638554216867,
+      "specificity": 0.8578908002991773,
+      "accuracy": 0.8449767132401863
+    },
+    {
+      "t": 0.2,
+      "sensitivity": 0.7168674698795181,
+      "specificity": 0.8728496634255797,
+      "accuracy": 0.8556220891550232
+    },
+    {
+      "t": 0.25,
+      "sensitivity": 0.6807228915662651,
+      "specificity": 0.8855646970830217,
+      "accuracy": 0.8629407850964738
+    },
+    {
+      "t": 0.3,
+      "sensitivity": 0.6445783132530121,
+      "specificity": 0.9080029917726253,
+      "accuracy": 0.8789088489687292
+    },
+    {
+      "t": 0.35,
+      "sensitivity": 0.6144578313253012,
+      "specificity": 0.9184741959611069,
+      "accuracy": 0.884896872920825
+    },
+    {
+      "t": 0.4,
+      "sensitivity": 0.5903614457831325,
+      "specificity": 0.9259536275243081,
+      "accuracy": 0.8888888888888888
+    },
+    {
+      "t": 0.45,
+      "sensitivity": 0.5903614457831325,
+      "specificity": 0.9341810022438295,
+      "accuracy": 0.8962075848303394
+    },
+    {
+      "t": 0.5,
+      "sensitivity": 0.5783132530120482,
+      "specificity": 0.9431563201196709,
+      "accuracy": 0.9028609447771124
+    },
+    {
+      "t": 0.55,
+      "sensitivity": 0.5542168674698795,
+      "specificity": 0.9506357516828721,
+      "accuracy": 0.9068529607451763
+    },
+    {
+      "t": 0.6,
+      "sensitivity": 0.5301204819277109,
+      "specificity": 0.9581151832460733,
+      "accuracy": 0.9108449767132402
+    },
+    {
+      "t": 0.65,
+      "sensitivity": 0.4939759036144578,
+      "specificity": 0.9618548990276738,
+      "accuracy": 0.9101796407185628
+    },
+    {
+      "t": 0.7,
+      "sensitivity": 0.4819277108433735,
+      "specificity": 0.9678384442782348,
+      "accuracy": 0.9141716566866267
+    },
+    {
+      "t": 0.75,
+      "sensitivity": 0.46987951807228917,
+      "specificity": 0.9745699326851159,
+      "accuracy": 0.9188290086493679
+    },
+    {
+      "t": 0.8,
+      "sensitivity": 0.45180722891566266,
+      "specificity": 0.981301421091997,
+      "accuracy": 0.9228210246174318
+    },
+    {
+      "t": 0.85,
+      "sensitivity": 0.41566265060240964,
+      "specificity": 0.9850411368735976,
+      "accuracy": 0.9221556886227545
+    },
+    {
+      "t": 0.9,
+      "sensitivity": 0.39759036144578314,
+      "specificity": 0.9895287958115183,
+      "accuracy": 0.9241516966067864
+    },
+    {
+      "t": 0.95,
+      "sensitivity": 0.3192771084337349,
+      "specificity": 0.994016454749439,
+      "accuracy": 0.9194943446440452
+    }
+  ],
+  "test_n_lesions": 1118,
+  "test": {
+    "at_0.5": {
+      "threshold": 0.5,
+      "n": 1503,
+      "n_melanoma": 168,
+      "accuracy": 0.8862275449101796,
+      "balanced_accuracy": 0.7538389513108614,
+      "auc_roc": 0.8914794007490636,
+      "melanoma_sensitivity": 0.5833333333333334,
+      "melanoma_specificity": 0.9243445692883895,
+      "melanoma_precision_ppv": 0.49246231155778897,
+      "non_melanoma_npv": 0.946319018404908,
+      "confusion_matrix": {
+        "rows_true_cols_pred": [
+          [
+            1234,
+            101
+          ],
+          [
+            70,
+            98
+          ]
+        ],
+        "labels": [
+          "non_melanoma",
+          "melanoma"
+        ]
+      },
+      "bootstrap_ci95": {
+        "accuracy": {
+          "ci95": [
+            0.8661,
+            0.9064
+          ],
+          "n_valid_resamples": 2000
+        },
+        "balanced_accuracy": {
+          "ci95": [
+            0.7046,
+            0.802
+          ],
+          "n_valid_resamples": 2000
+        },
+        "auc_roc": {
+          "ci95": [
+            0.8615,
+            0.9196
+          ],
+          "n_valid_resamples": 2000
+        },
+        "melanoma_sensitivity": {
+          "ci95": [
+            0.486,
+            0.68
+          ],
+          "n_valid_resamples": 2000
+        },
+        "melanoma_specificity": {
+          "ci95": [
+            0.9067,
+            0.9415
+          ],
+          "n_valid_resamples": 2000
+        },
+        "_B": 2000,
+        "_resampling_unit": "lesion_id"
+      }
+    },
+    "at_val_threshold": {
+      "threshold": 0.297866,
+      "n": 1503,
+      "n_melanoma": 168,
+      "accuracy": 0.8695941450432468,
+      "balanced_accuracy": 0.7861021936864634,
+      "auc_roc": 0.8914794007490636,
+      "melanoma_sensitivity": 0.6785714285714286,
+      "melanoma_specificity": 0.8936329588014982,
+      "melanoma_precision_ppv": 0.4453125,
+      "non_melanoma_npv": 0.9566960705693665,
+      "confusion_matrix": {
+        "rows_true_cols_pred": [
+          [
+            1193,
+            142
+          ],
+          [
+            54,
+            114
+          ]
+        ],
+        "labels": [
+          "non_melanoma",
+          "melanoma"
+        ]
+      },
+      "bootstrap_ci95": {
+        "accuracy": {
+          "ci95": [
+            0.8483,
+            0.89
+          ],
+          "n_valid_resamples": 2000
+        },
+        "balanced_accuracy": {
+          "ci95": [
+            0.7366,
+            0.8331
+          ],
+          "n_valid_resamples": 2000
+        },
+        "auc_roc": {
+          "ci95": [
+            0.8615,
+            0.9196
+          ],
+          "n_valid_resamples": 2000
+        },
+        "melanoma_sensitivity": {
+          "ci95": [
+            0.581,
+            0.7722
+          ],
+          "n_valid_resamples": 2000
+        },
+        "melanoma_specificity": {
+          "ci95": [
+            0.873,
+            0.9132
+          ],
+          "n_valid_resamples": 2000
+        },
+        "_B": 2000,
+        "_resampling_unit": "lesion_id"
+      }
+    }
+  }
+}

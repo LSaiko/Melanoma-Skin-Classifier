@@ -1,0 +1,42 @@
+{
+  "resnet18_224": {
+    "resolution": 224,
+    "batch_size": 32,
+    "iters_timed": 30,
+    "train_step_s": 0.0433,
+    "load_batch_s": 0.1389,
+    "peak_gpu_gb_fp32": 0.97,
+    "est_epoch_s_train_only": 30.6,
+    "iters_per_epoch": 220
+  },
+  "resnet50_224": {
+    "resolution": 224,
+    "batch_size": 32,
+    "iters_timed": 30,
+    "train_step_s": 0.1217,
+    "load_batch_s": 0.1387,
+    "peak_gpu_gb_fp32": 3.2,
+    "est_epoch_s_train_only": 30.5,
+    "iters_per_epoch": 220
+  },
+  "efficientnet_b0_224": {
+    "resolution": 224,
+    "batch_size": 32,
+    "iters_timed": 30,
+    "train_step_s": 0.0697,
+    "load_batch_s": 0.1378,
+    "peak_gpu_gb_fp32": 3.09,
+    "est_epoch_s_train_only": 30.3,
+    "iters_per_epoch": 220
+  },
+  "efficientnet_b3_300": {
+    "resolution": 300,
+    "batch_size": 32,
+    "iters_timed": 30,
+    "train_step_s": 4.1853,
+    "load_batch_s": 0.1493,
+    "peak_gpu_gb_fp32": 10.25,
+    "est_epoch_s_train_only": 920.8,
+    "iters_per_epoch": 220
+  }
+}

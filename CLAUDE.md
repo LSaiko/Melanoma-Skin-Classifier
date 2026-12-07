@@ -19,7 +19,7 @@ python Inference.py --image path/to/lesion.jpg
 ```
 
 ## Conventions
-Adam lr 1e-4, WeightedRandomSampler for class imbalance, early stopping on val loss (patience 3), 80/20 split grouped by `lesion_id` (default; `--split image` gives the legacy stratified image-level split, which leaks lesions into validation). Palette for new charts: `#22d3ee`, `#f97316`, `#94a3b8`.
+Adam lr 1e-4, WeightedRandomSampler for class imbalance, early stopping on val loss (patience 3). Splits (`--split`): `grouped` = 80/20 grouped by `lesion_id` (CLI default, kept so earlier results reproduce); `grouped_tvt` = lesion-grouped ~70/15/15 train/val/test, **used by the experiments flow (pass it explicitly)**; `image` = legacy stratified image-level split, which leaks lesions into validation. Test is evaluated only by `scripts/evaluate.py --test`, once per final candidate; thresholds are chosen on val. Results: `docs/experiments.md`. Palette for new charts: `#22d3ee`, `#f97316`, `#94a3b8`.
 
 ## Regulatory language (IEC 62304 / ISO 14971)
 Research/education only. Lifecycle and risk wording is design awareness, not a compliance claim. Tests: `pytest` (synthetic data, CPU, no downloads); CI: `.github/workflows/tests.yml`.

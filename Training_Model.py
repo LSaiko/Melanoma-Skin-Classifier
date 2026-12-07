@@ -40,6 +40,29 @@ train_transforms = transforms.Compose([
                          std=[0.229, 0.224, 0.225])
 ])
 
+# Stronger torchvision-only augmentation (--aug strong). Eval transforms are unchanged.
+strong_train_transforms = transforms.Compose([
+    transforms.RandomResizedCrop((224, 224), scale=(0.6, 1.0)),
+    transforms.RandomHorizontalFlip(),
+    transforms.RandomVerticalFlip(),
+    transforms.RandomRotation(90),
+    transforms.ColorJitter(brightness=0.3, contrast=0.3, saturation=0.2, hue=0.05),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                         std=[0.229, 0.224, 0.225])
+])
+
+class FocalLoss(nn.Module):
+    """Multi-class focal loss (Lin et al. 2017), no alpha; gamma controls down-weighting of easy examples."""
+    def __init__(self, gamma=2.0):
+        super().__init__()
+        self.gamma = gamma
+
+    def forward(self, logits, target):
+        logp = torch.log_softmax(logits, dim=1).gather(1, target[:, None]).squeeze(1)
+        p = logp.exp()
+        return (-((1 - p) ** self.gamma) * logp).mean()
+
 val_transforms = transforms.Compose([
     transforms.Resize((224, 224)),
     transforms.ToTensor(),
@@ -81,6 +104,55 @@ def make_split(df, mode="grouped", seed=42):
     raise ValueError(f"Unknown split mode: {mode!r}")
 
 
+def make_split_tvt(df, seed=42, n_folds=20, n_test_folds=3, n_val_folds=3):
+    """Return (train_idx, val_idx, test_idx) as positional indices into df.
+
+    Lesion-grouped 3-way split, about 70/15/15 (14 / 3 / 3 of 20 folds).
+    StratifiedGroupKFold(n_splits=20) assigns every lesion to exactly one fold, so
+    no lesion can appear in two splits. Stratified on dx (7 classes), which also
+    balances melanoma. Deterministic for a fixed seed.
+    The test indices must be used once, for the final evaluation only.
+    """
+    per_lesion_dx = df.groupby("lesion_id")["dx"].nunique()
+    if (per_lesion_dx > 1).any():
+        raise ValueError("A lesion_id maps to more than one dx; cannot stratify by lesion")
+    fold_of = np.full(len(df), -1)
+    sgkf = StratifiedGroupKFold(n_splits=n_folds, shuffle=True, random_state=seed)
+    for k, (_, fold_idx) in enumerate(sgkf.split(np.zeros(len(df)), df["dx"].values,
+                                                 groups=df["lesion_id"].values)):
+        fold_of[fold_idx] = k
+    assert (fold_of >= 0).all()
+    test_idx = np.where(fold_of < n_test_folds)[0]
+    val_idx = np.where((fold_of >= n_test_folds) & (fold_of < n_test_folds + n_val_folds))[0]
+    train_idx = np.where(fold_of >= n_test_folds + n_val_folds)[0]
+    return list(train_idx), list(val_idx), list(test_idx)
+
+
+ARCHS = ["resnet18", "resnet50", "efficientnet_b0", "efficientnet_b3"]
+
+
+def build_model(arch, pretrained=True):
+    """ImageNet-pretrained backbone (torchvision DEFAULT weights) with a 2-class head.
+
+    Weights come from the normal torch hub cache (official download.pytorch.org URLs).
+    """
+    if arch not in ARCHS:
+        raise ValueError(f"Unknown arch: {arch!r}")
+    if arch == "resnet18":
+        m = models.resnet18(weights=models.ResNet18_Weights.DEFAULT if pretrained else None)
+        m.fc = nn.Linear(m.fc.in_features, 2)
+    elif arch == "resnet50":
+        m = models.resnet50(weights=models.ResNet50_Weights.DEFAULT if pretrained else None)
+        m.fc = nn.Linear(m.fc.in_features, 2)
+    elif arch == "efficientnet_b0":
+        m = models.efficientnet_b0(weights=models.EfficientNet_B0_Weights.DEFAULT if pretrained else None)
+        m.classifier[-1] = nn.Linear(m.classifier[-1].in_features, 2)
+    else:
+        m = models.efficientnet_b3(weights=models.EfficientNet_B3_Weights.DEFAULT if pretrained else None)
+        m.classifier[-1] = nn.Linear(m.classifier[-1].in_features, 2)
+    return m
+
+
 def main():
     parser = argparse.ArgumentParser(description="Train ResNet-18 melanoma classifier on HAM10000")
     parser.add_argument("--img-dir",    default="data/images",
@@ -93,10 +165,24 @@ def main():
     parser.add_argument("--patience",   type=int,   default=3,    help="Early-stopping patience (val loss)")
     parser.add_argument("--batch-size", type=int,   default=32,   help="Batch size")
     parser.add_argument("--lr",         type=float, default=1e-4, help="Adam learning rate")
-    parser.add_argument("--split",      choices=["image", "grouped"], default="grouped",
+    parser.add_argument("--split",      choices=["image", "grouped", "grouped_tvt"], default="grouped",
                         help="grouped: stratified 80/20 grouped by lesion_id, no lesion leakage (default). "
+                             "grouped_tvt: lesion-grouped ~70/15/15 train/val/test (experiments flow; "
+                             "pass explicitly). "
                              "image: stratified image-level 80/20 (legacy; lesions can span train and val)")
+    parser.add_argument("--seed",       type=int,   default=42,   help="Seed for torch and numpy (init, sampler, augmentation). Does NOT change the split.")
+    parser.add_argument("--split-seed", type=int,   default=42,   help="Seed for the lesion-grouped split. Keep at 42 for all experiments so every seed shares one split.")
+    parser.add_argument("--arch",       choices=ARCHS, default="resnet18",
+                        help="Backbone (ImageNet-pretrained). Default resnet18 (baseline).")
+    parser.add_argument("--loss",       choices=["ce", "weighted_ce", "focal"], default="ce",
+                        help="ce: unweighted cross-entropy (default, baseline). weighted_ce: inverse-frequency "
+                             "class weights on top of the sampler. focal: focal loss gamma=2")
+    parser.add_argument("--aug",        choices=["base", "strong"], default="base",
+                        help="base: baseline torchvision transforms (default). strong: stronger torchvision set")
     args = parser.parse_args()
+
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
 
     os.makedirs(args.ckpt_dir, exist_ok=True)
 
@@ -125,8 +211,17 @@ def main():
 
     df_valid = pd.DataFrame(valid_rows).reset_index(drop=True)
     # ── Stratified 80/20 split (lesion-grouped by default; --split image) ────
-    train_idx, val_idx = make_split(df_valid, mode=args.split)
-    print(f"Split: {args.split}")
+    # The test indices (grouped_tvt only) are never loaded here: test is for evaluate.py, once.
+    if args.split == "grouped_tvt":
+        train_idx, val_idx, _test_idx = make_split_tvt(df_valid, seed=args.split_seed)
+        split_rows = df_valid[["image_id", "lesion_id", "dx"]].copy()
+        split_rows["split"] = "train"
+        split_rows.iloc[val_idx, split_rows.columns.get_loc("split")] = "val"
+        split_rows.iloc[_test_idx, split_rows.columns.get_loc("split")] = "test"
+        split_rows.to_csv(os.path.join(args.ckpt_dir, "split_manifest.csv"), index=False)
+    else:
+        train_idx, val_idx = make_split(df_valid, mode=args.split, seed=args.split_seed)
+    print(f"Split: {args.split} (split seed {args.split_seed}, train seed {args.seed})")
 
     train_df    = df_valid.iloc[train_idx]
     train_paths = [valid_paths[i] for i in train_idx]
@@ -146,18 +241,27 @@ def main():
     non_mel_count = len(train_labels) - mel_count
     print(f"Class balance — Melanoma: {mel_count} | Non-Melanoma: {non_mel_count}")
 
-    train_dataset = SkinDataset(train_df, train_paths, transform=train_transforms)
+    train_tfm     = strong_train_transforms if args.aug == "strong" else train_transforms
+    train_dataset = SkinDataset(train_df, train_paths, transform=train_tfm)
     val_dataset   = SkinDataset(val_df,   val_paths,   transform=val_transforms)
     train_loader  = DataLoader(train_dataset, batch_size=args.batch_size, sampler=sampler)
     val_loader    = DataLoader(val_dataset,   batch_size=args.batch_size, shuffle=False)
 
     # ── Model ─────────────────────────────────────────────────────────────────
-    model    = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)
-    model.fc = nn.Linear(model.fc.in_features, 2)
+    model    = build_model(args.arch)
     model    = model.to(device)
 
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
-    loss_fn   = nn.CrossEntropyLoss()
+    if args.loss == "weighted_ce":
+        w = torch.tensor(len(train_labels) / (2.0 * class_counts), dtype=torch.float32, device=device)
+        loss_fn = nn.CrossEntropyLoss(weight=w)
+        print(f"Loss: weighted CE, class weights {w.tolist()}")
+    elif args.loss == "focal":
+        loss_fn = FocalLoss(gamma=2.0)
+        print("Loss: focal (gamma=2)")
+    else:
+        loss_fn = nn.CrossEntropyLoss()
+    print(f"Augmentation: {args.aug}")
 
     # ── Training loop ─────────────────────────────────────────────────────────
     best_val_loss = float("inf")

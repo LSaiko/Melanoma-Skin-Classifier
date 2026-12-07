@@ -132,3 +132,103 @@ def test_image_split_still_selectable_and_matches_train_test_split():
 def test_unknown_split_mode_raises():
     with pytest.raises(ValueError):
         Training_Model.make_split(_synthetic_meta(), mode="bogus")
+
+
+def _synthetic_meta_large(n_lesions=800, seed=1):
+    """Enough lesions for 20 folds; ~12% melanoma, label-pure per lesion."""
+    rng = np.random.RandomState(seed)
+    rows = []
+    for lesion in range(n_lesions):
+        dx = "mel" if rng.rand() < 0.12 else rng.choice(["nv", "bkl", "bcc"])
+        for k in range(rng.randint(1, 4)):
+            rows.append({"lesion_id": f"L{lesion}", "image_id": f"I{lesion}_{k}", "dx": dx})
+    return pd.DataFrame(rows)
+
+
+def test_tvt_split_is_disjoint_by_image_and_lesion():
+    df = _synthetic_meta_large()
+    tr, va, te = Training_Model.make_split_tvt(df)
+    assert not (set(tr) & set(va)) and not (set(tr) & set(te)) and not (set(va) & set(te))
+    assert len(tr) + len(va) + len(te) == len(df)
+    lt, lv, le = (set(df.iloc[i].lesion_id) for i in (tr, va, te))
+    assert lt.isdisjoint(lv) and lt.isdisjoint(le) and lv.isdisjoint(le)
+
+
+def test_tvt_split_fractions_and_melanoma_in_every_split():
+    df = _synthetic_meta_large()
+    tr, va, te = Training_Model.make_split_tvt(df)
+    for idx in (tr, va, te):
+        assert (df.iloc[idx].dx == "mel").any()
+    for idx in (va, te):
+        assert 0.10 <= len(idx) / len(df) <= 0.20
+    assert 0.6 <= len(tr) / len(df) <= 0.8
+
+
+def test_tvt_split_is_deterministic_for_fixed_seed():
+    df = _synthetic_meta_large()
+    assert Training_Model.make_split_tvt(df, seed=42) == Training_Model.make_split_tvt(df, seed=42)
+
+
+def test_tvt_split_rejects_lesion_with_two_dx():
+    df = _synthetic_meta_large()
+    df.loc[df.index[0], "dx"] = "mel" if df.loc[df.index[0], "dx"] != "mel" else "nv"
+    df.loc[df.index[0], "lesion_id"] = df.loc[df.index[-1], "lesion_id"]
+    with pytest.raises(ValueError):
+        Training_Model.make_split_tvt(df)
+
+
+def test_threshold_is_highest_meeting_sensitivity_on_val():
+    from scripts import evaluate
+    y = np.array([1, 1, 1, 1, 0, 0, 0, 0])
+    p = np.array([0.9, 0.7, 0.4, 0.2, 0.6, 0.3, 0.1, 0.05])
+    # sensitivity >= 0.65 needs 3 of 4 positives -> highest such threshold is 0.4
+    assert evaluate.threshold_for_sensitivity(y, p, 0.65) == pytest.approx(0.4)
+    assert evaluate.threshold_for_sensitivity(y, p, 1.01) is None
+
+
+def test_metrics_confusion_counts():
+    from scripts import evaluate
+    y = np.array([1, 1, 0, 0])
+    p = np.array([0.9, 0.2, 0.8, 0.1])
+    m = evaluate.metrics(y, p, 0.5)
+    assert m["confusion_matrix"]["rows_true_cols_pred"] == [[1, 1], [1, 1]]
+    assert m["accuracy"] == pytest.approx(0.5)
+    assert m["melanoma_sensitivity"] == pytest.approx(0.5)
+
+
+def test_bootstrap_ci_is_ordered_and_brackets_point_estimate():
+    from scripts import evaluate
+    df = _synthetic_meta_large()
+    rng = np.random.RandomState(0)
+    y = np.array([1 if d == "mel" else 0 for d in df.dx])
+    p = np.clip(y * 0.6 + rng.rand(len(y)) * 0.4, 0, 1)
+    ci = evaluate.bootstrap_ci(y, p, df.lesion_id.values, 0.5, B=200, seed=42)
+    lo, hi = ci["accuracy"]["ci95"]
+    point = evaluate.metrics(y, p, 0.5)["accuracy"]
+    assert lo <= point <= hi and ci["_resampling_unit"] == "lesion_id"
+
+
+def test_focal_loss_with_gamma_zero_equals_cross_entropy():
+    logits = torch.randn(8, 2)
+    y = torch.randint(0, 2, (8,))
+    assert torch.allclose(Training_Model.FocalLoss(gamma=0.0)(logits, y),
+                          nn.CrossEntropyLoss()(logits, y), atol=1e-6)
+
+
+def test_focal_loss_downweights_easy_examples():
+    logits = torch.tensor([[5.0, -5.0]])  # confident and correct for class 0
+    y = torch.tensor([0])
+    assert Training_Model.FocalLoss(gamma=2.0)(logits, y) < nn.CrossEntropyLoss()(logits, y)
+
+
+def test_strong_augmentation_output_shape_and_dtype():
+    img = Image.new("RGB", (100, 80), (120, 60, 30))
+    out = Training_Model.strong_train_transforms(img)
+    assert out.shape == (3, 224, 224) and out.dtype == torch.float32
+
+
+@pytest.mark.parametrize("arch", Training_Model.ARCHS)
+def test_build_model_has_two_class_head(arch):
+    m = Training_Model.build_model(arch, pretrained=False)
+    out = m(torch.randn(1, 3, 224, 224))
+    assert out.shape == (1, 2)
