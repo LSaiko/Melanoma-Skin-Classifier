@@ -97,3 +97,7 @@ Code-path tests and CI exist (`tests/`, synthetic data); they do not verify mode
 
 ## Next steps
 Record held-out metrics here; patient/lesion-level split check; calibration; tests and CI.
+
+## Phase 2 candidate (feat/more-levers)
+EfficientNet-B3 at 300 px (native), batch 16, weighted CE, Adam 1e-4; final model = 3-seed ensemble (seeds 42, 43, 44) with 6-view TTA; threshold 0.504 = highest val threshold with val melanoma sensitivity >= 0.70.
+TEST (third look at the same test set; optimistic-leaning): accuracy 0.908 (95% CI 0.890-0.927), melanoma sensitivity 0.708 (0.613-0.795), specificity 0.933, AUC 0.926 (0.901-0.948). Point estimates meet both targets; the CI lower bounds do not clearly meet them. Details and the pre-declared protocol: docs/experiments.md (Phase 2).

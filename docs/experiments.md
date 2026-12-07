@@ -241,3 +241,18 @@ TTA6 views, ensemble mean, threshold = highest t with VAL sensitivity >= 0.70 (m
 - Threshold rule: highest t with VAL melanoma sensitivity >= 0.70 (applied unchanged to test). Motivated by the earlier test result; a repeat-look choice.
 - Val (ensemble, TTA6, for reference): AUC 0.9398 at the sens-0.65 rule (t=0.5759, acc 0.9208, docs/runs/phase2_val_ens3_l4_tta6.json). The sens-0.70 point is in the same JSON's val_frontier.
 - Test: one run, `scripts/eval_ensemble_tta.py --sens-target 0.70 --test`, third look at the same test set, bootstrap CIs B=2000.
+
+### Phase 2 TEST result (third look at the same test set; optimistic-leaning, not a clean held-out estimate)
+Source: docs/runs/final_effb3_300_ens3_tta6.json. Pre-declared recipe, members, views and threshold rule above, unchanged.
+Threshold = 0.5040 (highest val threshold with val melanoma sensitivity >= 0.70; val acc 0.9148, val AUC 0.9398).
+
+| operating point | accuracy (95% CI) | melanoma sens (95% CI) | melanoma spec | AUC (95% CI) |
+|---|---|---|---|---|
+| t = 0.5040 (frozen val rule) | 0.908 (0.890-0.927) | 0.708 (0.613-0.795) | 0.933 | 0.926 (0.901-0.948) |
+| t = 0.5 (reference only) | 0.908 (0.889-0.927) | 0.708 (0.613-0.795) | 0.933 | 0.926 |
+
+Confusion matrix at t=0.504 (rows true non-mel / mel; cols pred): [[1246, 89], [49, 119]].
+Targets on test (acc >= 0.90 AND mel sens >= 0.65): point estimates MET (0.908, 0.708). Accuracy CI lower bound is 0.890, so
+the accuracy target is not established with confidence. Sensitivity CI lower bound 0.613 is below 0.65.
+Reading: both targets are met at the point estimate on a test set that has been used three times, so it is optimistic-leaning.
+A clean estimate needs a fresh held-out set or cross-validation (not run).
