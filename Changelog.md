@@ -2,6 +2,9 @@
 
 Dates from git history (3 commits).
 
+## Unreleased (branch `feat/grouped-default-and-training`)
+- `grouped` is now the default split in `make_split()` and `--split`; `image` stays selectable. Tests, README, MODEL_CARD, CLAUDE.md and overview updated to match.
+
 ## Unreleased (branch `feat/lesion-grouped-split`)
 - Add `make_split()` in `Training_Model.py` and `--split {image,grouped}` (default `image`, unchanged behaviour). `grouped` uses `StratifiedGroupKFold` by `lesion_id`, seed 42.
 - Add `scripts/leakage_check.py` and `docs/leakage_check.json`. Default image split: 38.14% of val images (764/2003) share a lesion with train. Grouped: 0.

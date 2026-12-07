@@ -59,13 +59,15 @@ def find_image(img_dir, image_id):
 
 
 # ── Split ─────────────────────────────────────────────────────────────────────
-def make_split(df, mode="image", seed=42):
+def make_split(df, mode="grouped", seed=42):
     """Return (train_idx, val_idx) as positional indices into df.
 
-    mode="image":   stratified 80/20 over rows (default; unchanged behaviour).
-                    Several images of one lesion can land on both sides.
-    mode="grouped": stratified 80/20 grouped by lesion_id (StratifiedGroupKFold,
-                    first of 5 folds, so val is ~20%). No lesion is on both sides.
+    mode="grouped": stratified 80/20 grouped by lesion_id (default;
+                    StratifiedGroupKFold, first of 5 folds, so val is ~20%).
+                    No lesion is on both sides.
+    mode="image":   stratified 80/20 over rows (legacy behaviour, selectable).
+                    Several images of one lesion can land on both sides, which
+                    leaks lesion identity into validation (see MODEL_CARD.md).
     """
     labels = np.asarray([1 if d == "mel" else 0 for d in df["dx"]])
     if mode == "image":
@@ -91,9 +93,9 @@ def main():
     parser.add_argument("--patience",   type=int,   default=3,    help="Early-stopping patience (val loss)")
     parser.add_argument("--batch-size", type=int,   default=32,   help="Batch size")
     parser.add_argument("--lr",         type=float, default=1e-4, help="Adam learning rate")
-    parser.add_argument("--split",      choices=["image", "grouped"], default="image",
-                        help="image: stratified image-level 80/20 (default). "
-                             "grouped: stratified 80/20 grouped by lesion_id (no lesion leakage)")
+    parser.add_argument("--split",      choices=["image", "grouped"], default="grouped",
+                        help="grouped: stratified 80/20 grouped by lesion_id, no lesion leakage (default). "
+                             "image: stratified image-level 80/20 (legacy; lesions can span train and val)")
     args = parser.parse_args()
 
     os.makedirs(args.ckpt_dir, exist_ok=True)
@@ -122,7 +124,7 @@ def main():
         print(f"Skipped {skipped} missing/corrupt images")
 
     df_valid = pd.DataFrame(valid_rows).reset_index(drop=True)
-    # ── Stratified 80/20 split (image-level by default; --split grouped) ─────
+    # ── Stratified 80/20 split (lesion-grouped by default; --split image) ────
     train_idx, val_idx = make_split(df_valid, mode=args.split)
     print(f"Split: {args.split}")
 

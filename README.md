@@ -44,7 +44,7 @@ pip install -r requirements.txt
 |---|---|
 | Base model | ResNet-18 (ImageNet pretrained) |
 | Classes | Melanoma (`mel`) · Non-Melanoma (all other dx) |
-| Dataset split | 80 % train / 20 % validation (stratified) |
+| Dataset split | 80 % train / 20 % validation, stratified and grouped by lesion (`--split grouped`, default; `--split image` = legacy image-level) |
 | Class imbalance | `WeightedRandomSampler` (inverse class frequency) |
 | Augmentation | Flip, rotation ±20°, colour jitter |
 | Optimiser | Adam — lr `1e-4` |
@@ -79,6 +79,7 @@ All arguments:
 --patience    Early-stopping patience              (default: 3)
 --batch-size  Batch size                           (default: 32)
 --lr          Adam learning rate                   (default: 1e-4)
+--split       grouped (default, no lesion in both train and val) or image (legacy)
 ```
 
 ---
