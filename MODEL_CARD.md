@@ -8,7 +8,21 @@
 - Checkpoints (`checkpoints/resnet18_best.pth` = lowest val loss) are produced locally and are not tracked in git.
 
 ## Data
-HAM10000 (Tschandl et al., 2018), 80/20 stratified split. Lesion-level vs image-level splitting (HAM10000 has multiple images per lesion; leakage risk): **TODO** verify in `Training_Model.py`. Class counts: **TODO**.
+HAM10000 (Tschandl et al., 2018), 10,015 images over 7,470 lesions. Class counts: **TODO**.
+
+**Split.** Default is a stratified 80/20 split at the **image** level (`--split image`, `random_state=42`), which is the original behaviour. `--split grouped` (new) is a stratified 80/20 split grouped by `lesion_id` (`StratifiedGroupKFold`, seed 42, first of 5 folds). Every lesion has exactly one diagnosis, so the stratification is label-consistent.
+
+**Leakage measured** (`scripts/leakage_check.py`, output `docs/leakage_check.json`). Run on the metadata CSV only, so all 10,015 rows are treated as valid. No images were available, so the real run (which drops missing or corrupt images) may differ slightly.
+
+| Metric | Image split (default) | Grouped split |
+|---|---|---|
+| Train / val images | 8,012 / 2,003 | 8,012 / 2,003 |
+| Melanoma, train / val | 890 (11.11%) / 223 (11.13%) | 890 (11.11%) / 223 (11.13%) |
+| Val images whose lesion is also in train | 764 of 2,003 (38.14%) | 0 (0.00%) |
+| Distinct val lesions | 1,897 | 1,494 |
+| Distinct val lesions also in train | 709 (37.37%) | 0 (0.00%) |
+
+The default image-level split therefore leaks heavily: about 38% of validation images have a sibling image of the same lesion in training. Validation metrics from runs using the default split will be optimistic. The grouped split removes this leakage.
 
 ## Results
 **TODO.** README lists the metrics computed (accuracy, AUC-ROC, precision, recall, F1) but records no values. The README's console example (87.3% melanoma) is illustrative output, not a performance figure.

@@ -1,0 +1,42 @@
+{
+  "source_csv": "HAM10000_metadata.csv",
+  "rows": 10015,
+  "unique_lesions": 7470,
+  "assumption": "all metadata rows treated as valid (no images available); real run drops missing/corrupt images",
+  "versions": {
+    "pandas": "3.0.2",
+    "scikit-learn": "1.9.0"
+  },
+  "splits": {
+    "image": {
+      "mode": "image",
+      "train_size": 8012,
+      "val_size": 2003,
+      "val_fraction": 0.2,
+      "train_mel": 890,
+      "val_mel": 223,
+      "train_mel_pct": 11.11,
+      "val_mel_pct": 11.13,
+      "val_images_with_lesion_in_train": 764,
+      "val_images_with_lesion_in_train_pct": 38.14,
+      "distinct_val_lesions": 1897,
+      "distinct_leaked_lesions": 709,
+      "distinct_leaked_lesions_pct": 37.37
+    },
+    "grouped": {
+      "mode": "grouped",
+      "train_size": 8012,
+      "val_size": 2003,
+      "val_fraction": 0.2,
+      "train_mel": 890,
+      "val_mel": 223,
+      "train_mel_pct": 11.11,
+      "val_mel_pct": 11.13,
+      "val_images_with_lesion_in_train": 0,
+      "val_images_with_lesion_in_train_pct": 0.0,
+      "distinct_val_lesions": 1494,
+      "distinct_leaked_lesions": 0,
+      "distinct_leaked_lesions_pct": 0.0
+    }
+  }
+}

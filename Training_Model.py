@@ -8,7 +8,7 @@ import torch.nn as nn
 from PIL import Image
 from torch.utils.data import Dataset, DataLoader, WeightedRandomSampler
 from torchvision import transforms, models
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedGroupKFold, train_test_split
 from sklearn.metrics import accuracy_score, roc_auc_score, classification_report
 
 # ── Dataset ───────────────────────────────────────────────────────────────────
@@ -58,6 +58,27 @@ def find_image(img_dir, image_id):
     return None
 
 
+# ── Split ─────────────────────────────────────────────────────────────────────
+def make_split(df, mode="image", seed=42):
+    """Return (train_idx, val_idx) as positional indices into df.
+
+    mode="image":   stratified 80/20 over rows (default; unchanged behaviour).
+                    Several images of one lesion can land on both sides.
+    mode="grouped": stratified 80/20 grouped by lesion_id (StratifiedGroupKFold,
+                    first of 5 folds, so val is ~20%). No lesion is on both sides.
+    """
+    labels = np.asarray([1 if d == "mel" else 0 for d in df["dx"]])
+    if mode == "image":
+        return train_test_split(list(range(len(df))), test_size=0.2,
+                               stratify=labels, random_state=seed)
+    if mode == "grouped":
+        sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
+        train_idx, val_idx = next(sgkf.split(np.zeros(len(df)), labels,
+                                             groups=df["lesion_id"].values))
+        return list(train_idx), list(val_idx)
+    raise ValueError(f"Unknown split mode: {mode!r}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Train ResNet-18 melanoma classifier on HAM10000")
     parser.add_argument("--img-dir",    default="data/images",
@@ -70,6 +91,9 @@ def main():
     parser.add_argument("--patience",   type=int,   default=3,    help="Early-stopping patience (val loss)")
     parser.add_argument("--batch-size", type=int,   default=32,   help="Batch size")
     parser.add_argument("--lr",         type=float, default=1e-4, help="Adam learning rate")
+    parser.add_argument("--split",      choices=["image", "grouped"], default="image",
+                        help="image: stratified image-level 80/20 (default). "
+                             "grouped: stratified 80/20 grouped by lesion_id (no lesion leakage)")
     args = parser.parse_args()
 
     os.makedirs(args.ckpt_dir, exist_ok=True)
@@ -98,13 +122,9 @@ def main():
         print(f"Skipped {skipped} missing/corrupt images")
 
     df_valid = pd.DataFrame(valid_rows).reset_index(drop=True)
-    labels   = [1 if r.dx == "mel" else 0 for _, r in df_valid.iterrows()]
-
-    # ── Stratified 80/20 split ────────────────────────────────────────────────
-    indices = list(range(len(df_valid)))
-    train_idx, val_idx = train_test_split(
-        indices, test_size=0.2, stratify=labels, random_state=42
-    )
+    # ── Stratified 80/20 split (image-level by default; --split grouped) ─────
+    train_idx, val_idx = make_split(df_valid, mode=args.split)
+    print(f"Split: {args.split}")
 
     train_df    = df_valid.iloc[train_idx]
     train_paths = [valid_paths[i] for i in train_idx]

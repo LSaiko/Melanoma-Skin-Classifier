@@ -89,3 +89,42 @@ def test_run_inference_writes_report_with_random_weights(tmp_path):
     out = tmp_path / "report.png"
     Inference.run_inference(str(tmp_path / "lesion.jpg"), str(ckpt), str(out))
     assert out.exists() and out.stat().st_size > 0
+
+
+def _synthetic_meta(n_lesions=100, seed=0):
+    """~250 rows over 100 lesions (1-4 images each), ~15% melanoma, label-pure per lesion."""
+    rng = np.random.RandomState(seed)
+    rows = []
+    for lesion in range(n_lesions):
+        dx = "mel" if rng.rand() < 0.15 else "nv"
+        for k in range(rng.randint(1, 5)):
+            rows.append({"lesion_id": f"L{lesion}", "image_id": f"I{lesion}_{k}", "dx": dx})
+    return pd.DataFrame(rows)
+
+
+def test_grouped_split_has_no_lesion_on_both_sides():
+    df = _synthetic_meta()
+    tr, va = Training_Model.make_split(df, mode="grouped")
+    assert set(df.iloc[tr].lesion_id).isdisjoint(set(df.iloc[va].lesion_id))
+    assert len(tr) + len(va) == len(df) and not set(tr) & set(va)
+
+
+def test_grouped_split_is_about_80_20():
+    df = _synthetic_meta()
+    _, va = Training_Model.make_split(df, mode="grouped")
+    assert 0.15 <= len(va) / len(df) <= 0.25
+
+
+def test_image_split_is_default_and_matches_train_test_split():
+    from sklearn.model_selection import train_test_split
+    df = _synthetic_meta()
+    labels = [1 if d == "mel" else 0 for d in df.dx]
+    expected = train_test_split(list(range(len(df))), test_size=0.2,
+                                stratify=labels, random_state=42)
+    assert Training_Model.make_split(df) == expected
+    assert Training_Model.make_split(df, mode="image") == expected
+
+
+def test_unknown_split_mode_raises():
+    with pytest.raises(ValueError):
+        Training_Model.make_split(_synthetic_meta(), mode="bogus")
