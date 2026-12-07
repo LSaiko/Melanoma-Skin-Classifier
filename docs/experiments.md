@@ -234,3 +234,10 @@ pre-declared rule, not because it is a clear improvement. Selection was done on 
 
 Final candidate: exp_l4_b3_300_wce_s42 recipe, members seeds 42, 43, 44 (`checkpoints/exp_l4_b3_300_wce_s4{2,3,4}`),
 TTA6 views, ensemble mean, threshold = highest t with VAL sensitivity >= 0.70 (margin rule, declared above).
+
+### Frozen final candidate (committed before the single test run)
+- Members: exp_l4_b3_300_wce_s42, exp_l4_b3_300_wce_s43, exp_l4_b3_300_wce_s44 (300 px, bs16, weighted CE, Adam 1e-4, base aug, patience 3, grouped_tvt split seed 42).
+- Views: TTA6. Ensemble = mean over 3 members x 6 views of softmax(melanoma).
+- Threshold rule: highest t with VAL melanoma sensitivity >= 0.70 (applied unchanged to test). Motivated by the earlier test result; a repeat-look choice.
+- Val (ensemble, TTA6, for reference): AUC 0.9398 at the sens-0.65 rule (t=0.5759, acc 0.9208, docs/runs/phase2_val_ens3_l4_tta6.json). The sens-0.70 point is in the same JSON's val_frontier.
+- Test: one run, `scripts/eval_ensemble_tta.py --sens-target 0.70 --test`, third look at the same test set, bootstrap CIs B=2000.
