@@ -8,13 +8,13 @@
 - Checkpoints (`checkpoints/resnet18_best.pth` = lowest val loss) are produced locally and are not tracked in git.
 
 ## Data
-HAM10000 (Tschandl et al., 2018), 10,015 images over 7,470 lesions. Class counts: **TODO**.
+HAM10000 (Tschandl et al., 2018), 10,015 images over 7,470 lesions. Class counts (grouped val): 1,780 non-melanoma / 223 melanoma; full-dataset class counts: **TODO**.
 
-**Split.** Default is a stratified 80/20 split at the **image** level (`--split image`, `random_state=42`), which is the original behaviour. `--split grouped` (new) is a stratified 80/20 split grouped by `lesion_id` (`StratifiedGroupKFold`, seed 42, first of 5 folds). Every lesion has exactly one diagnosis, so the stratification is label-consistent.
+**Split.** Default is a stratified 80/20 split grouped by `lesion_id` (`--split grouped`, `StratifiedGroupKFold`, seed 42, first of 5 folds). Every lesion has exactly one diagnosis, so the stratification is label-consistent. `--split image` selects the legacy stratified image-level split (`train_test_split`, `random_state=42`), which is kept only for comparison.
 
 **Leakage measured** (`scripts/leakage_check.py`, output `docs/leakage_check.json`). Run on the metadata CSV only, so all 10,015 rows are treated as valid. No images were available, so the real run (which drops missing or corrupt images) may differ slightly.
 
-| Metric | Image split (default) | Grouped split |
+| Metric | Image split (legacy, `--split image`) | Grouped split (default) |
 |---|---|---|
 | Train / val images | 8,012 / 2,003 | 8,012 / 2,003 |
 | Melanoma, train / val | 890 (11.11%) / 223 (11.13%) | 890 (11.11%) / 223 (11.13%) |
@@ -22,10 +22,34 @@ HAM10000 (Tschandl et al., 2018), 10,015 images over 7,470 lesions. Class counts
 | Distinct val lesions | 1,897 | 1,494 |
 | Distinct val lesions also in train | 709 (37.37%) | 0 (0.00%) |
 
-The default image-level split therefore leaks heavily: about 38% of validation images have a sibling image of the same lesion in training. Validation metrics from runs using the default split will be optimistic. The grouped split removes this leakage.
+The legacy image-level split leaks heavily: about 38% of validation images have a sibling image of the same lesion in training, so validation metrics from `--split image` runs will be optimistic. The grouped split, now the default, removes this leakage.
 
 ## Results
-**TODO.** README lists the metrics computed (accuracy, AUC-ROC, precision, recall, F1) but records no values. The README's console example (87.3% melanoma) is illustrative output, not a performance figure.
+Single training run, single seed (42), grouped split, `python Training_Model.py --split grouped --epochs 10` (defaults otherwise). Early stopping at epoch 8 (patience 3); best checkpoint = epoch 5 (lowest val loss 0.3318). Log: `checkpoints/train_grouped.log` (untracked). Evaluation: `scripts/eval_grouped.py` -> `docs/eval_grouped.json`, decision threshold 0.5, RTX 5060.
+
+**Important:** the lesion-grouped validation split (2,003 images, 1,494 lesions) is used for early stopping and best-checkpoint selection, and it is also the set reported here. The script has no separate test set. These are selection-set numbers and are optimistic.
+
+| Metric (grouped val, best epoch 5) | Value |
+|---|---|
+| Support: non-melanoma / melanoma | 1,780 / 223 |
+| Accuracy | 0.878 |
+| Balanced accuracy | 0.745 |
+| AUC-ROC | 0.881 |
+| Melanoma sensitivity (recall) | 0.574 (128 / 223) |
+| Melanoma specificity | 0.916 (1,631 / 1,780) |
+| Melanoma precision (PPV) | 0.462 (128 / 277) |
+| Non-melanoma precision (NPV) | 0.945 (1,631 / 1,726) |
+
+Confusion matrix (rows = true, columns = predicted):
+
+| | Pred non-melanoma | Pred melanoma |
+|---|---|---|
+| **True non-melanoma** | 1,631 | 149 |
+| **True melanoma** | 95 | 128 |
+
+Melanoma sensitivity of 57% means about 43% of melanomas in this split were missed at threshold 0.5. This is the main safety-relevant number and it is not acceptable for any clinical use. Calibration was not assessed; the probabilities are not calibrated. The README's console example (87.3% melanoma) is illustrative output, not a performance figure.
+
+**Not measured:** external validation, independent test set, multiple seeds or confidence intervals, subgroup analysis (skin tone, age, sex, site), calibration, threshold selection on a separate set.
 
 ## Intended use
 Teaching demo of transfer learning with Grad-CAM explanations.

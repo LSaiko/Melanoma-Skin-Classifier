@@ -115,13 +115,17 @@ def test_grouped_split_is_about_80_20():
     assert 0.15 <= len(va) / len(df) <= 0.25
 
 
-def test_image_split_is_default_and_matches_train_test_split():
+def test_grouped_split_is_default():
+    df = _synthetic_meta()
+    assert Training_Model.make_split(df) == Training_Model.make_split(df, mode="grouped")
+
+
+def test_image_split_still_selectable_and_matches_train_test_split():
     from sklearn.model_selection import train_test_split
     df = _synthetic_meta()
     labels = [1 if d == "mel" else 0 for d in df.dx]
     expected = train_test_split(list(range(len(df))), test_size=0.2,
                                 stratify=labels, random_state=42)
-    assert Training_Model.make_split(df) == expected
     assert Training_Model.make_split(df, mode="image") == expected
 
 

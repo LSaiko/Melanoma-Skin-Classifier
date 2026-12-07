@@ -1,0 +1,38 @@
+{
+  "checkpoint": "checkpoints/resnet18_best.pth",
+  "split": "grouped (make_split mode=grouped, seed=42, StratifiedGroupKFold fold 1 of 5)",
+  "selection_caveat": "Same set used for early stopping and best-checkpoint selection in Training_Model.py; no separate test set. Numbers are optimistic.",
+  "decision_threshold": 0.5,
+  "n_val_images": 2003,
+  "n_val_lesions": 1494,
+  "support": {
+    "non_melanoma": 1780,
+    "melanoma": 223
+  },
+  "confusion_matrix": {
+    "labels": [
+      "non_melanoma",
+      "melanoma"
+    ],
+    "rows_true_cols_pred": [
+      [
+        1631,
+        149
+      ],
+      [
+        95,
+        128
+      ]
+    ]
+  },
+  "accuracy": 0.8782,
+  "balanced_accuracy": 0.7451,
+  "auc_roc": 0.8814,
+  "melanoma_sensitivity_recall": 0.574,
+  "melanoma_specificity": 0.9163,
+  "melanoma_precision_ppv": 0.4621,
+  "non_melanoma_recall": 0.9163,
+  "non_melanoma_precision_npv": 0.945,
+  "device": "cuda",
+  "torch": "2.11.0+cu128"
+}
