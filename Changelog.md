@@ -2,6 +2,12 @@
 
 Dates from git history (3 commits).
 
+## Unreleased (branch `feat/lesion-grouped-split`)
+- Add `make_split()` in `Training_Model.py` and `--split {image,grouped}` (default `image`, unchanged behaviour). `grouped` uses `StratifiedGroupKFold` by `lesion_id`, seed 42.
+- Add `scripts/leakage_check.py` and `docs/leakage_check.json`. Default image split: 38.14% of val images (764/2003) share a lesion with train. Grouped: 0.
+- Tests: synthetic checks for grouped disjointness, ~80/20 sizes, image split equal to `train_test_split`, and unknown mode error.
+- MODEL_CARD: real leakage numbers. No weights or images on this machine, so no performance metrics exist; metric tables stay TODO.
+
 ## Unreleased (branch `ci/add-tests-and-ci`)
 - Tests: `tests/test_melanoma.py` (8 tests, synthetic data, CPU) and GitHub Actions workflow `tests.yml`.
 
