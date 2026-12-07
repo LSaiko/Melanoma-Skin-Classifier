@@ -70,6 +70,25 @@ val_transforms = transforms.Compose([
                          std=[0.229, 0.224, 0.225])
 ])
 
+def make_transforms(kind="base", size=224):
+    """Size-aware transforms. kind: base | strong (train), eval (val/test). size=224 reproduces the module constants."""
+    norm = transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+    if kind == "eval":
+        return transforms.Compose([transforms.Resize((size, size)), transforms.ToTensor(), norm])
+    if kind == "strong":
+        return transforms.Compose([
+            transforms.RandomResizedCrop((size, size), scale=(0.6, 1.0)),
+            transforms.RandomHorizontalFlip(), transforms.RandomVerticalFlip(),
+            transforms.RandomRotation(90),
+            transforms.ColorJitter(brightness=0.3, contrast=0.3, saturation=0.2, hue=0.05),
+            transforms.ToTensor(), norm])
+    return transforms.Compose([
+        transforms.Resize((size, size)),
+        transforms.RandomHorizontalFlip(), transforms.RandomVerticalFlip(),
+        transforms.RandomRotation(20),
+        transforms.ColorJitter(brightness=0.2, contrast=0.2),
+        transforms.ToTensor(), norm])
+
 # ── Scan & validate images ────────────────────────────────────────────────────
 SUBFOLDERS = ["HAM10000_images_part_1", "HAM10000_images_part_2", ""]
 
@@ -179,12 +198,23 @@ def main():
                              "class weights on top of the sampler. focal: focal loss gamma=2")
     parser.add_argument("--aug",        choices=["base", "strong"], default="base",
                         help="base: baseline torchvision transforms (default). strong: stronger torchvision set")
+    parser.add_argument("--img-size",   type=int,   default=224,  help="Input resolution (default 224; 300 = B3 native)")
+    parser.add_argument("--optim",      choices=["adam", "adamw"], default="adam", help="Optimizer (default adam, baseline)")
+    parser.add_argument("--weight-decay", type=float, default=0.0, help="Weight decay (AdamW only; default 0)")
+    parser.add_argument("--sched",      choices=["none", "cosine"], default="none",
+                        help="LR schedule: none (default, baseline) or cosine over --epochs (stepped per epoch)")
+    parser.add_argument("--label-smoothing", type=float, default=0.0,
+                        help="Label smoothing for CE losses (default 0; not applied to focal)")
     args = parser.parse_args()
+    if args.loss == "focal" and args.label_smoothing > 0:
+        parser.error("--label-smoothing is not implemented for --loss focal")
 
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
 
     os.makedirs(args.ckpt_dir, exist_ok=True)
+    with open(os.path.join(args.ckpt_dir, "run_config.json"), "w") as f:
+        json.dump(vars(args), f, indent=2)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
@@ -241,9 +271,9 @@ def main():
     non_mel_count = len(train_labels) - mel_count
     print(f"Class balance — Melanoma: {mel_count} | Non-Melanoma: {non_mel_count}")
 
-    train_tfm     = strong_train_transforms if args.aug == "strong" else train_transforms
+    train_tfm     = make_transforms(args.aug, args.img_size)
     train_dataset = SkinDataset(train_df, train_paths, transform=train_tfm)
-    val_dataset   = SkinDataset(val_df,   val_paths,   transform=val_transforms)
+    val_dataset   = SkinDataset(val_df,   val_paths,   transform=make_transforms("eval", args.img_size))
     train_loader  = DataLoader(train_dataset, batch_size=args.batch_size, sampler=sampler)
     val_loader    = DataLoader(val_dataset,   batch_size=args.batch_size, shuffle=False)
 
@@ -251,17 +281,24 @@ def main():
     model    = build_model(args.arch)
     model    = model.to(device)
 
-    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+    if args.optim == "adamw":
+        optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
+    else:
+        optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+    scheduler = (torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
+                 if args.sched == "cosine" else None)
+    print(f"Optimizer: {args.optim} lr={args.lr} wd={args.weight_decay} | Schedule: {args.sched}")
     if args.loss == "weighted_ce":
         w = torch.tensor(len(train_labels) / (2.0 * class_counts), dtype=torch.float32, device=device)
-        loss_fn = nn.CrossEntropyLoss(weight=w)
-        print(f"Loss: weighted CE, class weights {w.tolist()}")
+        loss_fn = nn.CrossEntropyLoss(weight=w, label_smoothing=args.label_smoothing)
+        print(f"Loss: weighted CE, class weights {w.tolist()}, label smoothing {args.label_smoothing}")
     elif args.loss == "focal":
         loss_fn = FocalLoss(gamma=2.0)
         print("Loss: focal (gamma=2)")
     else:
-        loss_fn = nn.CrossEntropyLoss()
-    print(f"Augmentation: {args.aug}")
+        loss_fn = nn.CrossEntropyLoss(label_smoothing=args.label_smoothing)
+        print(f"Loss: CE, label smoothing {args.label_smoothing}")
+    print(f"Augmentation: {args.aug} | Input: {args.img_size}px")
 
     # ── Training loop ─────────────────────────────────────────────────────────
     best_val_loss = float("inf")
@@ -306,6 +343,8 @@ def main():
             "epoch": epoch, "train_loss": round(train_loss, 4),
             "val_loss": round(val_loss, 4), "acc": round(acc, 4), "auc": round(auc, 4)
         })
+        if scheduler is not None:
+            scheduler.step()
 
         if val_loss < best_val_loss:
             best_val_loss = val_loss
