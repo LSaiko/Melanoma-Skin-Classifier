@@ -1,5 +1,14 @@
 # Changelog — Melanoma-Skin-Classifier
 
+## Unreleased (branch `feat/cross-val`, stacked on `feat/more-levers`, PR #5)
+- Lesion-grouped 5-fold cross-validation of the frozen PR #5 recipe (EfficientNet-B3, 300 px, 3-seed TTA6 ensemble, inner-val threshold at sens >= 0.70). Pool = grouped_tvt train + val lesions (8512 images); original test lesions excluded.
+- Out-of-fold results (lesion-bootstrap CI): accuracy 0.884 (0.876-0.892), NOT meeting the 0.90 target; melanoma sensitivity 0.737 (0.702-0.773), met; specificity 0.902; AUC 0.916. Details: `docs/experiments.md`, `docs/cv/cv_results.json`, `MODEL_CARD.md`.
+- The PR #5 test figure (accuracy 0.908, third look) should not be quoted without this out-of-fold accuracy beside it.
+- `Training_Model.py`: `--split-manifest` (fixed train/val/heldout CSV) for CV.
+- `scripts/cv_runner.py`: resumable CV runner (make/train/eval/report). Waits for a free GPU before each training (scheduling only).
+- Run interrupted twice (a pause for another GPU job; a machine reboot around 10:34 ET). Resumed without repeating finished work; only fold 4 seed 42 was redone.
+
+
 Dates from git history (3 commits).
 
 ## Unreleased (branch `feat/test-split-and-improve`)

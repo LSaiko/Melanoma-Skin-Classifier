@@ -283,3 +283,44 @@ bias (see the last point below).
 - Bias disclosure: the recipe (300 px, weighted CE) and the 0.70 margin were chosen using data now in these folds,
   and the margin was motivated by the earlier test result. CV is therefore not free of selection bias and is not
   a clean held-out estimate.
+
+### Cross-validation RESULT (feat/cross-val; frozen PR #5 recipe, no re-tuning after seeing these scores)
+Source: docs/cv/cv_results.json, docs/cv/fold{k}_eval.json and fold{k}_eval.npz (labels, lesion ids, probabilities only).
+Pool: grouped_tvt train + val lesions (8512 images, 6352 lesions, 945 melanoma). The original TEST lesions are excluded
+from every fold, so the PR #5 test set was not used by CV. Each held-out fold scored once. 3-seed TTA6 ensemble per fold
+(seeds 42, 43, 44; decided before any held-out score by the 8-hour rule). Threshold per fold = highest inner-val t with
+sens >= 0.70.
+
+Pooled out-of-fold (per-fold thresholds applied to each fold's rows; lesion-level bootstrap 95% CI, B=2000, seed 42):
+
+| metric | value | 95% CI | target | status |
+|---|---|---|---|---|
+| accuracy | 0.8838 | 0.8758-0.8923 | >= 0.90 | NOT MET |
+| melanoma sensitivity | 0.7365 | 0.7023-0.7732 | >= 0.65 | met |
+| melanoma specificity | 0.9022 | 0.8945-0.9103 | - | - |
+| AUC-ROC | 0.9155 | 0.9044-0.9269 | - | - |
+
+Per fold (mean and sd across the 5 folds):
+
+| fold | threshold | held-out acc | held-out sens | held-out spec | held-out AUC |
+|---|---|---|---|---|---|
+| 0 | 0.3607 | 0.8668 | 0.7725 | 0.8785 | 0.9169 |
+| 1 | 0.4743 | 0.8832 | 0.8148 | 0.8917 | 0.9365 |
+| 2 | 0.4987 | 0.8907 | 0.6931 | 0.9154 | 0.9075 |
+| 3 | 0.4206 | 0.8854 | 0.7196 | 0.9061 | 0.9190 |
+| 4 | 0.4531 | 0.8930 | 0.6825 | 0.9193 | 0.9085 |
+| mean (sd) | 0.4415 (0.0535) | 0.8838 (0.0103) | 0.7365 (0.0559) | 0.9022 (0.0170) | 0.9177 (0.0117) |
+
+Targets: accuracy >= 0.90 is NOT met (pooled 0.884, CI upper bound 0.892; no fold reaches 0.90; the best fold, fold 4, is 0.893).
+Sensitivity >= 0.65 is met pooled (0.737), but fold sensitivity ranges from 0.683 to 0.815, so individual folds sit close to the target.
+
+Comparison with the PR #5 test look (0.908 accuracy, sens 0.708, n = 1503): the CV estimate is about 2.4 points lower on accuracy.
+The test figure is a third look at the original test set and is optimistic-leaning. The two should be read together, not one alone.
+
+Interruption and changes during the CV run (recorded for transparency):
+- Fold 0 seed 42 was the one-fold benchmark (12.0 min). The run was paused once for another GPU job (a P-XDD timing test) and resumed at 08:21 ET; no repeated work.
+- The machine rebooted mid-run (about 10:34 ET) and killed the background chain. train/eval/report were resumed from `scripts/cv_runner.py`; only fold 4 seed 42 was redone. All 15 trainings finished with rc 0 (`checkpoints/cv/fold{k}_s{s}/done.json`).
+- `scripts/cv_runner.py` gained `wait_gpu_free()`, which waits until the GPU is free before each training. This is scheduling only; the recipe, folds and threshold rule are unchanged.
+- No threshold, fold or recipe was changed after the held-out scores were seen.
+
+Selection-bias disclosure: the recipe (300 px, weighted CE) and the 0.70 margin were chosen on val using data that appears in these folds, and the margin was motivated by the earlier test result. This CV is therefore not free of selection bias and is not a clean held-out estimate.

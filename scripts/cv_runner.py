@@ -108,6 +108,19 @@ def make_folds():
         json.dump(summary, f, indent=2)
 
 
+def gpu_used_mib():
+    out = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+                         capture_output=True, text=True).stdout.strip().splitlines()
+    return int(out[0].strip()) if out else 0
+
+
+def wait_gpu_free(threshold_mib=1000, poll_s=60):
+    """Block until no other process holds the GPU (scheduling only; does not change the protocol)."""
+    while gpu_used_mib() >= threshold_mib:
+        print(f"GPU busy ({gpu_used_mib()} MiB); waiting", flush=True)
+        time.sleep(poll_s)
+
+
 def train_jobs(folds, seeds):
     for k in folds:
         for s in seeds:
@@ -123,6 +136,7 @@ def train_jobs(folds, seeds):
                    "--ckpt-dir", out, "--seed", str(s), "--split-seed", str(SPLIT_SEED),
                    "--arch", "efficientnet_b3", "--img-size", "300", "--batch-size", "16",
                    "--loss", "weighted_ce", "--lr", "1e-4", "--epochs", "10", "--patience", "3", "--aug", "base"]
+            wait_gpu_free()
             t0 = time.time()
             with open(os.path.join(out, "train.log"), "w") as logf:
                 rc = subprocess.call(cmd, stdout=logf, stderr=subprocess.STDOUT, cwd=ROOT)
