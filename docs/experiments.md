@@ -376,3 +376,34 @@ Reference operating point from earlier (0.70) is kept for continuity. Same five 
 - Step 2 ConvNeXt-T, 5 folds x 3 seeds (not approved; needs download): about 3 to 4 h if the same schedule as B3 is used. Estimate only.
 - Step 3 DINOv2-B features (one forward pass over 8512 images, plus logistic regression): about 15 min after the download.
 - Step 5 auxiliary head: not planned.
+
+### Protocol addendum: steps 2 and 3 (written and committed before any run of them)
+
+Weights: owner approved both downloads. Cached files used: `convnext_tiny-983f1562.pth` (torchvision ConvNeXt_Tiny IMAGENET1K_V1)
+and `dinov2_vitb14_pretrain.pth` (official Meta DINOv2 ViT-B/14). No other downloads.
+
+Step 2, ConvNeXt-T (fine-tuned, same data protocol as the EfficientNet members):
+- Same five folds and manifests (`docs/cv/fold{k}_manifest.csv`). Same loss (weighted CE), optimiser (Adam 1e-4), base
+  augmentation, batch 16, patience 3, max 10 epochs, train seeds 42/43/44 per fold (15 trainings).
+- Input 224 px (ConvNeXt-T native). This is the one difference from the EfficientNet members (300 px). It is architecture-native, not tuned.
+- Score: mean logit over 3 seeds x 6 TTA views (same definition as EfficientNet).
+
+Step 3, DINOv2-B frozen features + logistic regression:
+- Features: timm `vit_base_patch14_dinov2` with the official `dinov2_vitb14_pretrain.pth`, pooled CLS token after the final norm
+  (768-d), 224 px, ImageNet normalisation, no augmentation, extracted once for all 8512 pool images.
+- Classifier per fold: standardise features on TRAIN-fold rows only, then LogisticRegression(C=1.0, class_weight balanced,
+  max_iter 2000) fit on TRAIN-fold rows only. Score = decision function. Inner val and held-out are only scored, never fit.
+
+Fusion for steps 2 and 3 (pre-declared): rank average with the EfficientNet ensemble, equal weights 0.5 / 0.5.
+Each model's score is converted to a rank in [0, 1] against that model's own INNER-VAL score distribution (empirical CDF
+of inner-val scores; the held-out score is mapped with the same ECDF). Fused score = mean of the two ranks.
+Operating points for fused scores use the same inner-val rule (highest threshold with inner-val sensitivity >= tau).
+
+Variants compared with the baseline (same folds, same rule): `fused_meta` (step 4), `rank_convnext` (step 2),
+`rank_dino` (step 3). Each is a separate paired comparison against the baseline at tau = 0.80 and 0.85.
+Multiplicity: 3 variants x 2 targets = 6 paired comparisons. No multiplicity correction is applied; any single passing
+comparison is treated as exploratory and must be confirmed before it is reported as a finding.
+The gain rule above applies unchanged to every comparison.
+
+Post-hoc status: none of these choices were made after seeing catch-rate scores. The fusion weights, ECDF rank rule and
+C=1 were fixed in this addendum.

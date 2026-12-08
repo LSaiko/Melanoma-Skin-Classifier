@@ -147,7 +147,7 @@ def make_split_tvt(df, seed=42, n_folds=20, n_test_folds=3, n_val_folds=3):
     return list(train_idx), list(val_idx), list(test_idx)
 
 
-ARCHS = ["resnet18", "resnet50", "efficientnet_b0", "efficientnet_b3"]
+ARCHS = ["resnet18", "resnet50", "efficientnet_b0", "efficientnet_b3", "convnext_tiny"]
 
 
 def build_model(arch, pretrained=True):
@@ -165,6 +165,9 @@ def build_model(arch, pretrained=True):
         m.fc = nn.Linear(m.fc.in_features, 2)
     elif arch == "efficientnet_b0":
         m = models.efficientnet_b0(weights=models.EfficientNet_B0_Weights.DEFAULT if pretrained else None)
+        m.classifier[-1] = nn.Linear(m.classifier[-1].in_features, 2)
+    elif arch == "convnext_tiny":
+        m = models.convnext_tiny(weights=models.ConvNeXt_Tiny_Weights.DEFAULT if pretrained else None)
         m.classifier[-1] = nn.Linear(m.classifier[-1].in_features, 2)
     else:
         m = models.efficientnet_b3(weights=models.EfficientNet_B3_Weights.DEFAULT if pretrained else None)
