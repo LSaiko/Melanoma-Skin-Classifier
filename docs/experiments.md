@@ -324,3 +324,55 @@ Interruption and changes during the CV run (recorded for transparency):
 - No threshold, fold or recipe was changed after the held-out scores were seen.
 
 Selection-bias disclosure: the recipe (300 px, weighted CE) and the 0.70 margin were chosen on val using data that appears in these folds, and the margin was motivated by the earlier test result. This CV is therefore not free of selection bias and is not a clean held-out estimate.
+
+## Catch-rate study (branch feat/catch-rate, off master incl. PRs #5 and #6)
+
+Goal: raise the melanoma catch rate. Operating points: primary target melanoma sensitivity 0.80; "screening mode" target 0.85.
+Reference operating point from earlier (0.70) is kept for continuity. Same five lesion-grouped CV folds as PR #6
+(`docs/cv/fold{k}_manifest.csv`, pool = grouped_tvt train + val, original test lesions NOT used at all).
+
+### Protocol (written and committed before any run of this study)
+
+1. Baseline = current model: the same 3-seed EfficientNet-B3 300 px TTA6 ensemble per fold (checkpoints/cv/fold{k}_s{42,43,44}).
+   Its logits are recomputed under the same rule, so baseline and new models use identical folds and inner val.
+2. Score = ensemble logit z = mean over members and views of logit(p_melanoma). Ranking is by z.
+3. Inner-val operating point (per fold, once, applied once to the held-out fold): for each target tau in {0.70, 0.80, 0.85},
+   t_tau = highest threshold with INNER-VAL melanoma sensitivity >= tau. Report held-out achieved sensitivity, specificity, accuracy.
+4. Temperature scaling (calibration only): T fit by minimising NLL of sigmoid(z/T) on inner val, per fold. Reported as
+   calibration (Brier, ECE) on held-out before and after. Temperature scaling is monotone, so it does NOT change ranking
+   or any operating point under rule 3. It is NOT a discrimination gain and is not presented as one.
+5. PRIMARY discrimination metric: pooled out-of-fold specificity at melanoma sensitivity tau, where the threshold is the
+   highest pooled held-out threshold reaching sensitivity tau (this is the post-hoc reference definition: the 0.868 and 0.812
+   reference numbers for the current model are this quantity, computed post hoc from docs/cv/*.npz). It measures ranking
+   quality at a sensitivity target. It is not an operating-point claim, because the threshold uses held-out labels.
+   Per-fold version: same definition within each fold; report mean and sd over the 5 folds.
+6. Paired comparison: new minus baseline, same lesions in each lesion-bootstrap resample (B=2000, seed 42), each model
+   with its own threshold recomputed inside the resample. Report point estimate and 95% percentile CI.
+7. Step 4 (metadata branch), CPU only: logistic regression (class_weight balanced, C=1) on TRAIN-fold rows only, features =
+   age (train-median imputed, standardised on train), sex one-hot (male/female/unknown), localization one-hot (fixed category list
+   from the metadata file, no labels used). Fused score z_new = z_cnn + w * z_meta. w in {0, 0.25, 0.5, 1, 2} chosen per fold on
+   INNER-VAL AUC (pre-declared; ties go to w = 0). Diagnostic only: metadata-only held-out AUC is reported, labelled.
+8. Steps 2 (ConvNeXt-T, rank average vs inner-val score distribution) and 3 (frozen DINOv2-B features + logistic regression, rank
+   fused) need downloads NOT yet approved. Their rules are pre-declared here; no code for them runs until the owner approves.
+   Step 5 (auxiliary 7-class head) only if time allows; not planned.
+
+### Decision rule: what counts as a gain (fixed before any run)
+
+- A gain at tau is declared only if BOTH hold for the paired primary difference (new - baseline):
+  (a) point estimate >= +0.01 specificity, and (b) the paired 95% CI lower bound > 0.
+- Otherwise the result is "no detectable gain at tau", even if the point estimate is positive.
+- Operating-point results (rule 3) are reported as measured. Any change to thresholds or fusion criteria after seeing scores is
+  labelled POST-HOC in the docs.
+- Failures and null results are recorded here, not dropped.
+
+### Resumability and GPU use
+- `scripts/catch_rate.py infer` (GPU, one job at a time) writes checkpoints/catch_rate/fold{k}_logits.npz; skips finished folds.
+- `scripts/catch_rate.py meta` (CPU) and `fit` / `report` (CPU) need no GPU and skip finished outputs.
+- Runs start only after the owner frees the GPU (P-XDD is training until about 06:00 ET).
+
+### GPU time estimates (assuming a 06:00 ET start; not measured, from the CV timing)
+- Step 1 inference (3 seeds x 6 views x inner val + held-out, 5 folds): about 15 min. Temperature and thresholds: CPU, minutes.
+- Step 4 metadata branch: CPU only, under 1 min.
+- Step 2 ConvNeXt-T, 5 folds x 3 seeds (not approved; needs download): about 3 to 4 h if the same schedule as B3 is used. Estimate only.
+- Step 3 DINOv2-B features (one forward pass over 8512 images, plus logistic regression): about 15 min after the download.
+- Step 5 auxiliary head: not planned.
