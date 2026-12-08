@@ -101,3 +101,21 @@ Record held-out metrics here; patient/lesion-level split check; calibration; tes
 ## Phase 2 candidate (feat/more-levers)
 EfficientNet-B3 at 300 px (native), batch 16, weighted CE, Adam 1e-4; final model = 3-seed ensemble (seeds 42, 43, 44) with 6-view TTA; threshold 0.504 = highest val threshold with val melanoma sensitivity >= 0.70.
 TEST (third look at the same test set; optimistic-leaning): accuracy 0.908 (95% CI 0.890-0.927), melanoma sensitivity 0.708 (0.613-0.795), specificity 0.933, AUC 0.926 (0.901-0.948). Point estimates meet both targets; the CI lower bounds do not clearly meet them. Details and the pre-declared protocol: docs/experiments.md (Phase 2).
+
+## Cross-validation of the Phase 2 recipe (feat/cross-val)
+Lesion-grouped 5-fold cross-validation over the grouped_tvt train + val lesions (8512 images, 6352 lesions; original TEST lesions excluded). Frozen recipe (EfficientNet-B3, 300 px, weighted CE, TTA6, 3-seed ensemble per fold, threshold = inner-val sensitivity >= 0.70). Out-of-fold, lesion-bootstrap 95% CIs (B=2000):
+
+| metric | value | 95% CI |
+|---|---|---|
+| Accuracy | 0.884 | 0.876-0.892 |
+| Melanoma sensitivity | 0.737 | 0.702-0.773 |
+| Melanoma specificity | 0.902 | 0.894-0.910 |
+| AUC-ROC | 0.916 | 0.904-0.927 |
+
+Per-fold accuracy mean 0.884 (sd 0.010); per-fold sensitivity mean 0.737 (sd 0.056).
+
+**Targets: accuracy >= 0.90 is NOT met** (pooled 0.884, CI upper bound 0.892). Sensitivity >= 0.65 is met (0.737).
+
+**Read with the PR #5 test figure.** The test result on the earlier candidate (accuracy 0.908, sensitivity 0.708) is a third look at the original test set and is optimistic-leaning. It should not be quoted without the out-of-fold accuracy of 0.884 beside it. The CV estimate is the more conservative number. The recipe and margin were chosen using data in these folds, so the CV is not free of selection bias.
+
+Details, interruption record and per-fold numbers: `docs/experiments.md` (Cross-validation RESULT), `docs/cv/cv_results.json`.

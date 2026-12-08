@@ -1,0 +1,84 @@
+{
+  "pool": "grouped_tvt train+val (test lesions excluded)",
+  "pool_images": 8512,
+  "pool_lesions": 6352,
+  "split_seed": 42,
+  "inner_val_rule": "first fold of StratifiedGroupKFold(5, seed 42) over the 4 non-held-out folds",
+  "folds": [
+    {
+      "fold": 0,
+      "train_images": 5447,
+      "inner_val_images": 1361,
+      "heldout_images": 1704,
+      "heldout_melanoma": 189,
+      "train_lesions": 4065,
+      "inner_val_lesions": 1015,
+      "heldout_lesions": 1272,
+      "lesion_overlap": {
+        "train_val": 0,
+        "train_heldout": 0,
+        "val_heldout": 0
+      }
+    },
+    {
+      "fold": 1,
+      "train_images": 5447,
+      "inner_val_images": 1361,
+      "heldout_images": 1704,
+      "heldout_melanoma": 189,
+      "train_lesions": 4065,
+      "inner_val_lesions": 1015,
+      "heldout_lesions": 1272,
+      "lesion_overlap": {
+        "train_val": 0,
+        "train_heldout": 0,
+        "val_heldout": 0
+      }
+    },
+    {
+      "fold": 2,
+      "train_images": 5448,
+      "inner_val_images": 1362,
+      "heldout_images": 1702,
+      "heldout_melanoma": 189,
+      "train_lesions": 4065,
+      "inner_val_lesions": 1017,
+      "heldout_lesions": 1270,
+      "lesion_overlap": {
+        "train_val": 0,
+        "train_heldout": 0,
+        "val_heldout": 0
+      }
+    },
+    {
+      "fold": 3,
+      "train_images": 5449,
+      "inner_val_images": 1362,
+      "heldout_images": 1701,
+      "heldout_melanoma": 189,
+      "train_lesions": 4068,
+      "inner_val_lesions": 1015,
+      "heldout_lesions": 1269,
+      "lesion_overlap": {
+        "train_val": 0,
+        "train_heldout": 0,
+        "val_heldout": 0
+      }
+    },
+    {
+      "fold": 4,
+      "train_images": 5448,
+      "inner_val_images": 1363,
+      "heldout_images": 1701,
+      "heldout_melanoma": 189,
+      "train_lesions": 4066,
+      "inner_val_lesions": 1017,
+      "heldout_lesions": 1269,
+      "lesion_overlap": {
+        "train_val": 0,
+        "train_heldout": 0,
+        "val_heldout": 0
+      }
+    }
+  ]
+}
