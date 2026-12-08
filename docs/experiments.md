@@ -179,3 +179,80 @@ TEST (evaluated ONCE, seed-42 candidate only, at the val-chosen threshold 0.7565
 Closest achievable operating points (from VAL only; val frontier in the JSON): the trade-off is steep. On val for seed 42, the chosen threshold gives higher accuracy (0.9102) than t=0.5 (0.8916). Test accuracy at the val-chosen point is 0.894, which is below 0.90.
 
 Honest conclusion: on TEST neither target is met for this recipe. The val accuracy 0.90 is met only by seed 42 (3-seed mean 0.8989), and the test accuracy falls short of 0.90 by about 0.006 at the chosen point. Ranking among backbones and losses was done on val. The majority-class predictor scores about 0.889 accuracy on this split, so the accuracy target leaves almost no headroom.
+
+## Phase 2: more levers (branch feat/more-levers, off feat/test-split-and-improve)
+
+Protocol: every choice is made on VAL only. Test has now been looked at twice (baseline; B3 candidate
+seed 42). Any test result in this section is a THIRD look at the same test set, so the number is
+optimistic-leaning and not a clean held-out estimate. Single GPU job at a time. Split seed 42 for all runs.
+No new downloads: all weights are already in the local torch cache.
+
+Common recipe unless stated: EfficientNet-B3 (ImageNet IMAGENET1K_V1), weighted CE (inverse-frequency
+weights on top of the sampler), Adam lr 1e-4, bs 16, base augmentation, patience 3, grouped_tvt, split seed 42.
+
+### Levers run (train seed 42, one run each, all val-only)
+| run | change vs common recipe | max epochs | input |
+|---|---|---|---|
+| exp_l4_b3_300_wce_s42 | lever 4: native resolution | 10 | 300 px |
+| exp_l5_b3_224_adamw_cos_s42 | lever 5: AdamW wd 1e-4 + cosine LR over 15 epochs | 15 | 224 px |
+| exp_ls01_b3_224_wce_s42 | label smoothing 0.1 | 10 | 224 px |
+| exp_focal_b3_224_s42 | focal loss gamma 2 (no class weights; sampler kept) | 10 | 224 px |
+Reference (already run): exp_effb3_wce_s42 (same as the common recipe).
+
+### Pre-declared selection rule (val only, decided BEFORE these runs finished)
+Score each run's single seed-42 model with `scripts/eval_ensemble_tta.py --tta tta6` (6 views).
+Winner recipe = the run (including the reference) with the highest VAL AUC of the TTA6 model. AUC is
+threshold-free, so the threshold is not used for ranking. Ties go to the lower-cost run.
+The single-seed AUC noise (sd ~0.006 across seeds in the baseline sweep) is acknowledged; a small
+gap is not evidence of a real improvement.
+
+### Pre-declared final candidate (to be frozen before the test run)
+- Recipe: winner of the selection rule above, trained with train seeds 42, 43, 44 (split seed 42).
+- Members: those three checkpoints, `checkpoints/<winner>_s42`, `_s43`, `_s44`.
+- Views: TTA6 (identity, hflip, vflip, rot90, rot180, rot270), ensemble = mean over all members x views.
+- Threshold rule: highest threshold t with VAL melanoma sensitivity >= 0.70 on the ensemble (margin rule).
+  Motivation, stated openly: the exact 0.65 val rule gave test sensitivity 0.607 on the earlier candidate.
+  The margin was chosen AFTER seeing that test result, so it is a repeat-look choice. The val
+  bootstrap (see below) supports it independently of test: the exact-0.65 rule holds sens >= 0.65 on
+  a fresh lesion resample only about 45% of the time.
+- Test: evaluated once, `scripts/eval_ensemble_tta.py --test`, with lesion-bootstrap 95% CIs (B=2000).
+  The test result is reported as a third look at the same test set.
+
+### Phase 2 selection results (val only, TTA6, train seed 42 for every candidate)
+Source: docs/runs/phase2_val_<run>_tta6.json (val only; no test section in these files).
+
+| run | val AUC (TTA6) | val acc @ val threshold (sens 0.65) | val threshold | rule |
+|---|---|---|---|---|
+| exp_effb3_wce_s42 (reference, 224) | 0.9337 | 0.9168 | 0.6834 | |
+| exp_l4_b3_300_wce_s42 (300 px) | 0.9359 | 0.9255 | 0.7305 | WINNER (highest val AUC) |
+| exp_l5_b3_224_adamw_cos_s42 | 0.9231 | 0.9062 | 0.6688 | |
+| exp_ls01_b3_224_wce_s42 (label smoothing 0.1) | 0.9256 | 0.9049 | 0.6681 | |
+| exp_focal_b3_224_s42 | 0.9201 | 0.9075 | 0.5448 | |
+
+Winner gap to the reference is 0.0022 AUC, below the seed noise (sd ~0.006). It was selected by the
+pre-declared rule, not because it is a clear improvement. Selection was done on val only.
+
+Final candidate: exp_l4_b3_300_wce_s42 recipe, members seeds 42, 43, 44 (`checkpoints/exp_l4_b3_300_wce_s4{2,3,4}`),
+TTA6 views, ensemble mean, threshold = highest t with VAL sensitivity >= 0.70 (margin rule, declared above).
+
+### Frozen final candidate (committed before the single test run)
+- Members: exp_l4_b3_300_wce_s42, exp_l4_b3_300_wce_s43, exp_l4_b3_300_wce_s44 (300 px, bs16, weighted CE, Adam 1e-4, base aug, patience 3, grouped_tvt split seed 42).
+- Views: TTA6. Ensemble = mean over 3 members x 6 views of softmax(melanoma).
+- Threshold rule: highest t with VAL melanoma sensitivity >= 0.70 (applied unchanged to test). Motivated by the earlier test result; a repeat-look choice.
+- Val (ensemble, TTA6, for reference): AUC 0.9398 at the sens-0.65 rule (t=0.5759, acc 0.9208, docs/runs/phase2_val_ens3_l4_tta6.json). The sens-0.70 point is in the same JSON's val_frontier.
+- Test: one run, `scripts/eval_ensemble_tta.py --sens-target 0.70 --test`, third look at the same test set, bootstrap CIs B=2000.
+
+### Phase 2 TEST result (third look at the same test set; optimistic-leaning, not a clean held-out estimate)
+Source: docs/runs/final_effb3_300_ens3_tta6.json. Pre-declared recipe, members, views and threshold rule above, unchanged.
+Threshold = 0.5040 (highest val threshold with val melanoma sensitivity >= 0.70; val acc 0.9148, val AUC 0.9398).
+
+| operating point | accuracy (95% CI) | melanoma sens (95% CI) | melanoma spec | AUC (95% CI) |
+|---|---|---|---|---|
+| t = 0.5040 (frozen val rule) | 0.908 (0.890-0.927) | 0.708 (0.613-0.795) | 0.933 | 0.926 (0.901-0.948) |
+| t = 0.5 (reference only) | 0.908 (0.889-0.927) | 0.708 (0.613-0.795) | 0.933 | 0.926 |
+
+Confusion matrix at t=0.504 (rows true non-mel / mel; cols pred): [[1246, 89], [49, 119]].
+Targets on test (acc >= 0.90 AND mel sens >= 0.65): point estimates MET (0.908, 0.708). Accuracy CI lower bound is 0.890, so
+the accuracy target is not established with confidence. Sensitivity CI lower bound 0.613 is below 0.65.
+Reading: both targets are met at the point estimate on a test set that has been used three times, so it is optimistic-leaning.
+A clean estimate needs a fresh held-out set or cross-validation (not run).

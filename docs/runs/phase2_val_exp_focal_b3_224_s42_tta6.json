@@ -1,0 +1,216 @@
+{
+  "arch": "efficientnet_b3",
+  "tta": "tta6",
+  "members": [
+    {
+      "checkpoint": "checkpoints/exp_focal_b3_224_s42/resnet18_best.pth",
+      "size": 224
+    }
+  ],
+  "split": "grouped_tvt (seed 42)",
+  "sens_target": 0.65,
+  "threshold_rule": "highest val threshold with val melanoma sensitivity >= 0.65",
+  "threshold_selected_on": "val",
+  "val_threshold": 0.5448424816131592,
+  "val_n_lesions": 1122,
+  "per_member_val": [
+    {
+      "checkpoint": "checkpoints/exp_focal_b3_224_s42/resnet18_best.pth",
+      "size": 224,
+      "val_auc_views_avg": 0.9200872299970263,
+      "val_acc_at_0.5_orig_view": 0.8782435129740519
+    }
+  ],
+  "val_ensemble_at_0.5": {
+    "threshold": 0.5,
+    "n": 1503,
+    "n_melanoma": 166,
+    "accuracy": 0.8902195608782435,
+    "balanced_accuracy": 0.8195812419460939,
+    "auc_roc": 0.9200872299970263,
+    "melanoma_sensitivity": 0.7289156626506024,
+    "melanoma_specificity": 0.9102468212415856,
+    "melanoma_precision_ppv": 0.5020746887966805,
+    "non_melanoma_npv": 0.9643423137876387,
+    "confusion_matrix": {
+      "rows_true_cols_pred": [
+        [
+          1217,
+          120
+        ],
+        [
+          45,
+          121
+        ]
+      ],
+      "labels": [
+        "non_melanoma",
+        "melanoma"
+      ]
+    }
+  },
+  "val_ensemble_at_val_threshold": {
+    "threshold": 0.544842,
+    "n": 1503,
+    "n_melanoma": 166,
+    "accuracy": 0.9075182967398536,
+    "balanced_accuracy": 0.7950095069883123,
+    "auc_roc": 0.9200872299970263,
+    "melanoma_sensitivity": 0.6506024096385542,
+    "melanoma_specificity": 0.9394166043380703,
+    "melanoma_precision_ppv": 0.5714285714285714,
+    "non_melanoma_npv": 0.9558599695585996,
+    "confusion_matrix": {
+      "rows_true_cols_pred": [
+        [
+          1256,
+          81
+        ],
+        [
+          58,
+          108
+        ]
+      ],
+      "labels": [
+        "non_melanoma",
+        "melanoma"
+      ]
+    },
+    "bootstrap_ci95": {
+      "accuracy": {
+        "ci95": [
+          0.8904,
+          0.9238
+        ],
+        "n_valid_resamples": 500
+      },
+      "balanced_accuracy": {
+        "ci95": [
+          0.7383,
+          0.84
+        ],
+        "n_valid_resamples": 500
+      },
+      "auc_roc": {
+        "ci95": [
+          0.8951,
+          0.941
+        ],
+        "n_valid_resamples": 500
+      },
+      "melanoma_sensitivity": {
+        "ci95": [
+          0.5389,
+          0.7393
+        ],
+        "n_valid_resamples": 500
+      },
+      "melanoma_specificity": {
+        "ci95": [
+          0.9243,
+          0.9526
+        ],
+        "n_valid_resamples": 500
+      },
+      "_B": 500,
+      "_resampling_unit": "lesion_id"
+    }
+  },
+  "val_frontier": [
+    {
+      "t": 0.05,
+      "sensitivity": 1.0,
+      "accuracy": 0.35528942115768464
+    },
+    {
+      "t": 0.1,
+      "sensitivity": 0.9939759036144579,
+      "accuracy": 0.4524284763805722
+    },
+    {
+      "t": 0.15,
+      "sensitivity": 0.9879518072289156,
+      "accuracy": 0.5422488356620093
+    },
+    {
+      "t": 0.2,
+      "sensitivity": 0.9759036144578314,
+      "accuracy": 0.6154357950765137
+    },
+    {
+      "t": 0.25,
+      "sensitivity": 0.963855421686747,
+      "accuracy": 0.675981370592149
+    },
+    {
+      "t": 0.3,
+      "sensitivity": 0.9156626506024096,
+      "accuracy": 0.7305389221556886
+    },
+    {
+      "t": 0.35,
+      "sensitivity": 0.8855421686746988,
+      "accuracy": 0.7890884896872921
+    },
+    {
+      "t": 0.4,
+      "sensitivity": 0.8373493975903614,
+      "accuracy": 0.8296739853626082
+    },
+    {
+      "t": 0.45,
+      "sensitivity": 0.7710843373493976,
+      "accuracy": 0.8689288090485695
+    },
+    {
+      "t": 0.5,
+      "sensitivity": 0.7289156626506024,
+      "accuracy": 0.8902195608782435
+    },
+    {
+      "t": 0.55,
+      "sensitivity": 0.6325301204819277,
+      "accuracy": 0.9088489687292083
+    },
+    {
+      "t": 0.6,
+      "sensitivity": 0.5301204819277109,
+      "accuracy": 0.916833000665336
+    },
+    {
+      "t": 0.65,
+      "sensitivity": 0.45180722891566266,
+      "accuracy": 0.9201596806387226
+    },
+    {
+      "t": 0.7,
+      "sensitivity": 0.39156626506024095,
+      "accuracy": 0.9234863606121091
+    },
+    {
+      "t": 0.75,
+      "sensitivity": 0.3072289156626506,
+      "accuracy": 0.916833000665336
+    },
+    {
+      "t": 0.8,
+      "sensitivity": 0.19879518072289157,
+      "accuracy": 0.9101796407185628
+    },
+    {
+      "t": 0.85,
+      "sensitivity": 0.12650602409638553,
+      "accuracy": 0.9035262807717898
+    },
+    {
+      "t": 0.9,
+      "sensitivity": 0.030120481927710843,
+      "accuracy": 0.8928809048569527
+    },
+    {
+      "t": 0.95,
+      "sensitivity": 0.0,
+      "accuracy": 0.8895542248835662
+    }
+  ]
+}
