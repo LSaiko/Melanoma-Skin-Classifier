@@ -119,3 +119,6 @@ Per-fold accuracy mean 0.884 (sd 0.010); per-fold sensitivity mean 0.737 (sd 0.0
 **Read with the PR #5 test figure.** The test result on the earlier candidate (accuracy 0.908, sensitivity 0.708) is a third look at the original test set and is optimistic-leaning. It should not be quoted without the out-of-fold accuracy of 0.884 beside it. The CV estimate is the more conservative number. The recipe and margin were chosen using data in these folds, so the CV is not free of selection bias.
 
 Details, interruption record and per-fold numbers: `docs/experiments.md` (Cross-validation RESULT), `docs/cv/cv_results.json`.
+
+## Catch-rate study (branch feat/catch-rate)
+Tried to raise melanoma catch rate on the CV folds: patient metadata, ConvNeXt-T rank fusion, frozen DINOv2-B features and calibration. None met the pre-declared gain rule (specificity at the same catch rate up by >= 0.01 with CI above 0). ConvNeXt-T fusion was suggestive (+0.019 at 85% caught, CI -0.003 to +0.041, AUC up in all folds) and is exploratory. DINOv2-B features made results worse. A validation-chosen threshold aiming for 80% caught gave 83.1% caught, specificity 0.840, accuracy 0.839 (out-of-fold). Details: `docs/experiments.md`, `docs/catch_rate/results.json`.

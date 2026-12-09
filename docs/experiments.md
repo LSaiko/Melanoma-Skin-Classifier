@@ -407,3 +407,53 @@ The gain rule above applies unchanged to every comparison.
 
 Post-hoc status: none of these choices were made after seeing catch-rate scores. The fusion weights, ECDF rank rule and
 C=1 were fixed in this addendum.
+
+### Catch-rate study RESULTS (protocol above; run Dec 8 2026, CV folds from PR #6; test split not used)
+
+Source: `docs/catch_rate/results.json`, `fold{k}.json`, `fold{k}_scores.npz`. All steps ran under the rules committed before the run
+(0149f47 and earlier). Nothing was changed after seeing scores. Pooled out-of-fold, 8512 images, paired lesion bootstrap B=2000.
+
+Primary metric: pooled specificity at the same melanoma sensitivity (post-hoc reference definition). Baseline re-scored with the
+logit-mean ensemble used in this study (0.872 / 0.817); the earlier 0.868 / 0.812 used a probability mean. Gain needs diff >= +0.01 AND CI lower bound > 0.
+
+| variant | tau | baseline spec | new spec | paired diff (95% CI) | per-fold diff mean (sd) | gain? |
+|---|---|---|---|---|---|---|
+| + patient metadata | 0.80 | 0.872 | 0.870 | -0.001 (-0.008, +0.011) | -0.002 (0.007) | no |
+| + patient metadata | 0.85 | 0.817 | 0.817 | +0.001 (-0.014, +0.014) | +0.004 (0.005) | no |
+| + ConvNeXt-T (rank fusion) | 0.80 | 0.872 | 0.877 | +0.005 (-0.008, +0.022) | +0.009 (0.020) | no |
+| + ConvNeXt-T (rank fusion) | 0.85 | 0.817 | 0.836 | +0.019 (-0.003, +0.041) | +0.023 (0.027) | no (CI includes 0) |
+| + DINOv2-B features (rank fusion) | 0.80 | 0.872 | 0.824 | -0.048 (-0.075, -0.025) | -0.045 (0.043) | no, worse |
+| + DINOv2-B features (rank fusion) | 0.85 | 0.817 | 0.776 | -0.041 (-0.077, -0.008) | -0.042 (0.044) | no, worse |
+
+Held-out AUC per fold, baseline -> ConvNeXt fusion: 0.917->0.923, 0.938->0.944, 0.910->0.918, 0.918->0.927, 0.907->0.915 (higher in all 5 folds, +0.006 to +0.009).
+
+Operating points with the threshold chosen on INNER validation (mean over 5 folds, applied once to held-out):
+
+| model | target | held-out sens | held-out spec | held-out acc |
+|---|---|---|---|---|
+| baseline | 0.70 | 0.732 | 0.905 | 0.886 |
+| baseline | 0.80 | 0.831 | 0.840 | 0.839 |
+| baseline | 0.85 | 0.865 | 0.797 | 0.805 |
+| + ConvNeXt-T | 0.80 | 0.847 | 0.835 | 0.837 |
+| + ConvNeXt-T | 0.85 | 0.899 | 0.780 | 0.793 |
+| + metadata | 0.80 | 0.830 | 0.840 | 0.839 |
+| + metadata | 0.85 | 0.867 | 0.801 | 0.808 |
+| + DINOv2-B | 0.80 | 0.793 | 0.823 | 0.819 |
+| + DINOv2-B | 0.85 | 0.862 | 0.764 | 0.775 |
+
+Calibration (baseline, held-out, mean of folds): temperature scaling (T about 1.45-1.60) moved Brier 0.0807 -> 0.0785 and ECE
+0.072 -> 0.084 (worse). It changes no ranking or operating point, as declared.
+
+Conclusions:
+1. By the pre-declared rule no variant is a detectable gain. Metadata adds nothing. DINOv2-B frozen features plus logistic regression
+   are worse than the fine-tuned CNN and drag the fusion down (null/negative, kept here as a failure).
+2. ConvNeXt-T fusion is the only suggestive result: AUC up in every fold and +0.019 specificity at 0.85, but the CI includes 0
+   and it is one of 6 uncorrected comparisons, so it is exploratory and needs confirmation before it is claimed.
+3. Inner-validation thresholds do deliver the requested catch rate: aiming for 0.80 gives 0.831 caught at specificity 0.840 and
+   accuracy 0.839 (baseline). The cost is false alarms, as in the post-hoc frontier. ConvNeXt fusion overshoots (0.847 / 0.899) with slightly lower specificity,
+   so its operating-point numbers are not a like-for-like gain.
+4. Trade-off: Youden's J (sens + spec - 1) from the pooled frontier is about 0.646 at 0.75, 0.668 at 0.80, 0.663 at 0.85, 0.640 at 0.90.
+   There is no single golden ratio; the optimum is flat between 0.80 and 0.85. Extra melanomas caught cost about 4 false alarms per
+   melanoma up to 0.80 and about 10 beyond it (per 1000 images, post-hoc).
+Run notes: the launcher (`checkpoints/catch_rate/run_all.cmd`, not in git) ran unattended Dec 8 18:37-21:56 ET and finished all
+steps; the Claude app closed meanwhile without affecting it. No failures or reruns.
