@@ -457,3 +457,47 @@ Conclusions:
    melanoma up to 0.80 and about 10 beyond it (per 1000 images, post-hoc).
 Run notes: the launcher (`checkpoints/catch_rate/run_all.cmd`, not in git) ran unattended Dec 8 18:37-21:56 ET and finished all
 steps; the Claude app closed meanwhile without affecting it. No failures or reruns.
+
+## Confirmation study: ConvNeXt-T rank fusion on new folds (branch feat/confirmation, off master incl. PR #7)
+
+Why: PR #7 reported rank_convnext (EfficientNet-B3 + ConvNeXt-T rank average) as an exploratory fusion on the
+PR #6 folds (fold seed 42). That variant was chosen after the catch-rate scores were seen, so this study re-tests
+ONE comparison on new folds.
+
+What is the same: the pool (grouped_tvt train + val, 8512 images, original test lesions excluded), the split
+seed of the pool (42), the training data protocol, the seeds (42, 43, 44 per fold), the TTA6 ensemble score, the
+rank fusion rule (equal weights, ranks against the inner-val ECDF) and the report code (`scripts/catch_rate.py` helpers).
+IMPORTANT: the pool images are the same as in PR #6 and PR #7. This is NOT independent data. It tests the
+fold-to-fold stability of the comparison, not generalisation to new patients.
+
+What is new: outer and inner fold seed = 7 (`scripts/cv_runner.py make_folds(fold_seed=7, out_dir=docs/confirm)`).
+Outputs: `docs/confirm/` and `checkpoints/confirm/`. The PR #6 outputs in `docs/cv/` and `docs/catch_rate/` are not overwritten.
+
+Arms (fixed before any training):
+- baseline: EfficientNet-B3 300 px, weighted CE, Adam 1e-4, bs16, base aug, patience 3, max 10 epochs, seeds 42/43/44 per fold (15 trainings).
+- ConvNeXt-T 224 px (torchvision IMAGENET1K_V1, cached weights), same loss, optimiser, aug, bs16, patience 3, max 10 epochs, seeds 42/43/44 per fold (15 trainings).
+- Scores: TTA6 ensemble mean logits (3 seeds x 6 views) for each arm, per fold.
+- rank_convnext = equal-weight rank average of the baseline and ConvNeXt scores, ranks against each arm's own inner-val distribution.
+
+PRIMARY comparison (the only confirmatory test): rank_convnext minus baseline, pooled out-of-fold specificity at melanoma sensitivity 0.85.
+Metric definition: as in PR #7, the threshold for each pooled score is the highest threshold reaching sensitivity 0.85 on the pooled
+held-out scores (the threshold uses held-out labels; this is a discrimination measure, not an operating-point claim).
+Paired lesion bootstrap, B = 2000, seed 42, each arm's threshold recomputed inside each resample.
+
+DECISION RULE (fixed before any training): the primary comparison is CONFIRMED only if BOTH:
+(a) paired point estimate >= +0.01 specificity, and (b) paired 95% CI lower bound > 0.
+Otherwise the result is NOT CONFIRMED. A CI that includes zero or a point estimate below +0.01 counts as no confirmed gain.
+
+Reported but not confirmatory (no other comparisons are run):
+- Secondary: the same paired comparison at sensitivity 0.80 (reported, not used for the decision).
+- Per-fold specificity for baseline and rank_convnext at both targets (mean and sd over the 5 folds, per-fold differences).
+- ConvNeXt-T alone: pooled specificity at 0.80 and 0.85 and AUC (descriptive only, no paired test).
+- AUC for baseline, ConvNeXt alone and rank_convnext.
+- Inner-val operating points (held-out achieved sensitivity, specificity, accuracy) for the three arms at 0.80 and 0.85.
+
+Multiplicity: one confirmatory test. Secondary and descriptive numbers are not used for any decision.
+Post-hoc status: none of these choices were made after seeing confirmation-fold scores.
+
+Resumability and execution: `checkpoints/confirm/run_all.cmd` runs make, train eff, infer eff, train cnx, infer cnx, fit, report.
+Every stage skips finished outputs. Each training waits for a free GPU before it starts, runs with num_workers=0, and writes
+`done.json` on success. No downloads: the ConvNeXt weights are the cached convnext_tiny-983f1562.pth. No weights or data in git.
