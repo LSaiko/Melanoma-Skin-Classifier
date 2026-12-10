@@ -122,3 +122,6 @@ Details, interruption record and per-fold numbers: `docs/experiments.md` (Cross-
 
 ## Catch-rate study (branch feat/catch-rate)
 Tried to raise melanoma catch rate on the CV folds: patient metadata, ConvNeXt-T rank fusion, frozen DINOv2-B features and calibration. None met the pre-declared gain rule (specificity at the same catch rate up by >= 0.01 with CI above 0). ConvNeXt-T fusion was suggestive (+0.019 at 85% caught, CI -0.003 to +0.041, AUC up in all folds) and is exploratory. DINOv2-B features made results worse. A validation-chosen threshold aiming for 80% caught gave 83.1% caught, specificity 0.840, accuracy 0.839 (out-of-fold). Details: `docs/experiments.md`, `docs/catch_rate/results.json`.
+
+## Confirmation of ConvNeXt-T fusion (branch feat/confirmation)
+Re-tested on new folds (fold seed 7, same images): specificity at 85% caught 0.812 -> 0.830 (+0.019, CI -0.007 to +0.035). Not confirmed by the pre-set rule; ConvNeXt-T fusion is not adopted. Details: `docs/experiments.md`, `docs/confirm/results.json`.

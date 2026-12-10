@@ -501,3 +501,37 @@ Post-hoc status: none of these choices were made after seeing confirmation-fold 
 Resumability and execution: `checkpoints/confirm/run_all.cmd` runs make, train eff, infer eff, train cnx, infer cnx, fit, report.
 Every stage skips finished outputs. Each training waits for a free GPU before it starts, runs with num_workers=0, and writes
 `done.json` on success. No downloads: the ConvNeXt weights are the cached convnext_tiny-983f1562.pth. No weights or data in git.
+
+### Confirmation study RESULT: NOT CONFIRMED (new fold seed 7; run Dec 9-10 2026)
+
+Source: `docs/confirm/results.json`, `fold{k}.json`, `fold{k}_scores.npz`. Rule fixed in advance (above) and unchanged: confirmed only if the paired
+specificity gain at 85% caught is >= +0.01 AND the 95% lesion-bootstrap CI lower bound > 0. Same 8512 images as PR #6 and #7, so this is a re-test on a
+different fold split, not independent data. 30 trainings (15 per arm), all rc 0.
+
+| comparison (rank fusion minus baseline) | baseline spec | fused spec | paired diff (95% CI) | verdict |
+|---|---|---|---|---|
+| 85% caught (PRIMARY) | 0.812 | 0.830 | +0.019 (-0.007, +0.035) | NOT confirmed (CI includes 0) |
+| 80% caught (secondary) | 0.861 | 0.873 | +0.012 (-0.005, +0.027) | secondary, not a confirmation |
+
+Pooled AUC: baseline 0.919, ConvNeXt-T alone 0.906, fused 0.925.
+
+Per fold (AUC base / fused / ConvNeXt alone; specificity at 80% and 85% caught, base / fused / alone):
+
+| fold | AUC | spec@0.80 | spec@0.85 |
+|---|---|---|---|
+| 0 | 0.932 / 0.937 / 0.922 | 0.897 / 0.890 / 0.857 | 0.861 / 0.857 / 0.826 |
+| 1 | 0.923 / 0.931 / 0.920 | 0.866 / 0.905 / 0.867 | 0.827 / 0.833 / 0.815 |
+| 2 | 0.909 / 0.914 / 0.903 | 0.845 / 0.844 / 0.815 | 0.810 / 0.804 / 0.758 |
+| 3 | 0.926 / 0.922 / 0.899 | 0.887 / 0.882 / 0.807 | 0.827 / 0.822 / 0.720 |
+| 4 | 0.917 / 0.924 / 0.914 | 0.833 / 0.859 / 0.831 | 0.792 / 0.826 / 0.806 |
+| mean | 0.921 / 0.925 / 0.912 | 0.866 / 0.876 / 0.835 | 0.823 / 0.828 / 0.785 |
+
+Fused beats baseline in AUC in 4 of 5 folds, but in specificity in only 2 of 5 folds at both targets. Per-fold mean specificity gain at 85%: +0.005 (sd 0.017).
+Inner-validation thresholds at the 0.85 target (mean held-out): baseline sens 0.824 / spec 0.840 / acc 0.838; fused sens 0.815 / spec 0.849 / acc 0.845.
+
+Reading: the pooled point estimate (+0.019 at 85%) repeats the earlier one (+0.019), but the interval again includes 0, and the per-fold picture is mixed.
+ConvNeXt-T fusion gives at most a small, unproven improvement. It is not adopted as a finding. A real test needs new melanoma images (for example the ISIC archive).
+
+Run notes: all 30 trainings finished by 01:35 ET Dec 10. The ConvNeXt-T scoring step then deadlocked: `confirm.py infer` waited for a "free" GPU while its own
+process held GPU memory (plus desktop apps). It was stopped, the wait was removed from the inference loop (scheduling only; commit on this branch), and the launcher
+was rerun; finished work was skipped. No change to protocol, folds, recipes or decision rule.
