@@ -1,0 +1,227 @@
+{
+  "protocol": "docs/experiments.md Catch-rate study and addendum",
+  "pooled_heldout_n": 8512,
+  "variants_compared": [
+    "fused_meta",
+    "rank_convnext",
+    "rank_dino"
+  ],
+  "primary_metric": "pooled OOF specificity at sensitivity tau, threshold from pooled held-out (post-hoc definition)",
+  "gain_rule": "point >= +0.01 AND paired 95% CI lower bound > 0",
+  "primary": {
+    "fused_meta": {
+      "0.8": {
+        "baseline_spec": 0.8716796616889124,
+        "new_spec": 0.8703581340029074,
+        "paired_diff": {
+          "point": -0.0013215276860050196,
+          "ci95": [
+            -0.008448344744310545,
+            0.010895888179193515
+          ],
+          "n_resamples": 2000
+        },
+        "per_fold_baseline_spec_mean": 0.8622823240370175,
+        "per_fold_baseline_spec_sd": 0.033553570989820904,
+        "per_fold_new_spec_mean": 0.8604340504078418,
+        "per_fold_new_spec_sd": 0.029948591394267084,
+        "per_fold_diff_mean": -0.0018482736291757895,
+        "per_fold_diff_sd": 0.006646417879527824,
+        "declared_gain": false
+      },
+      "0.85": {
+        "baseline_spec": 0.816571957182503,
+        "new_spec": 0.817100568256905,
+        "paired_diff": {
+          "point": 0.0005286110744020522,
+          "ci95": [
+            -0.01436425383935489,
+            0.01420168272527091
+          ],
+          "n_resamples": 2000
+        },
+        "per_fold_baseline_spec_mean": 0.8091485890162049,
+        "per_fold_baseline_spec_sd": 0.03781281129586717,
+        "per_fold_new_spec_mean": 0.8133790341392115,
+        "per_fold_new_spec_sd": 0.035920959595237834,
+        "per_fold_diff_mean": 0.0042304451230066095,
+        "per_fold_diff_sd": 0.005421812098392301,
+        "declared_gain": false
+      }
+    },
+    "rank_convnext": {
+      "0.8": {
+        "baseline_spec": 0.8716796616889124,
+        "new_spec": 0.8769657724329325,
+        "paired_diff": {
+          "point": 0.005286110744020078,
+          "ci95": [
+            -0.008132678577617514,
+            0.02156889543897912
+          ],
+          "n_resamples": 2000
+        },
+        "per_fold_baseline_spec_mean": 0.8622823240370175,
+        "per_fold_baseline_spec_sd": 0.033553570989820904,
+        "per_fold_new_spec_mean": 0.8708762724382468,
+        "per_fold_new_spec_sd": 0.0252988527858731,
+        "per_fold_diff_mean": 0.008593948401229201,
+        "per_fold_diff_sd": 0.020200847240883505,
+        "declared_gain": false
+      },
+      "0.85": {
+        "baseline_spec": 0.816571957182503,
+        "new_spec": 0.8359984141667768,
+        "paired_diff": {
+          "point": 0.01942645698427381,
+          "ci95": [
+            -0.003311494005306611,
+            0.04089553631073625
+          ],
+          "n_resamples": 2000
+        },
+        "per_fold_baseline_spec_mean": 0.8091485890162049,
+        "per_fold_baseline_spec_sd": 0.03781281129586717,
+        "per_fold_new_spec_mean": 0.832288263100694,
+        "per_fold_new_spec_sd": 0.03422114609306329,
+        "per_fold_diff_mean": 0.023139674084489026,
+        "per_fold_diff_sd": 0.026622349106825854,
+        "declared_gain": false
+      }
+    },
+    "rank_dino": {
+      "0.8": {
+        "baseline_spec": 0.8716796616889124,
+        "new_spec": 0.8241046649927316,
+        "paired_diff": {
+          "point": -0.047574996696180816,
+          "ci95": [
+            -0.0746297030807384,
+            -0.024725221278216462
+          ],
+          "n_resamples": 2000
+        },
+        "per_fold_baseline_spec_mean": 0.8622823240370175,
+        "per_fold_baseline_spec_sd": 0.033553570989820904,
+        "per_fold_new_spec_mean": 0.816954298709385,
+        "per_fold_new_spec_sd": 0.03654970830039074,
+        "per_fold_diff_mean": -0.04532802532763267,
+        "per_fold_diff_sd": 0.043416939689983614,
+        "declared_gain": false
+      },
+      "0.85": {
+        "baseline_spec": 0.816571957182503,
+        "new_spec": 0.7758689044535483,
+        "paired_diff": {
+          "point": -0.04070305272895469,
+          "ci95": [
+            -0.07711583610911546,
+            -0.008288957759405954
+          ],
+          "n_resamples": 2000
+        },
+        "per_fold_baseline_spec_mean": 0.8091485890162049,
+        "per_fold_baseline_spec_sd": 0.03781281129586717,
+        "per_fold_new_spec_mean": 0.7673954885967935,
+        "per_fold_new_spec_sd": 0.040271247431011535,
+        "per_fold_diff_mean": -0.041753100419411514,
+        "per_fold_diff_sd": 0.04421274858870979,
+        "declared_gain": false
+      }
+    }
+  },
+  "inner_val_operating_points": {
+    "baseline": {
+      "0.7": {
+        "heldout_sens_mean": 0.7322751322751324,
+        "heldout_spec_mean": 0.9053882836431442,
+        "heldout_acc_mean": 0.8861645328101068,
+        "heldout_spec_sd": 0.014356693125744665,
+        "heldout_sens_sd": 0.053905970907724976
+      },
+      "0.8": {
+        "heldout_sens_mean": 0.8306878306878307,
+        "heldout_spec_mean": 0.8403848875429827,
+        "heldout_acc_mean": 0.8393020877388435,
+        "heldout_spec_sd": 0.04828882536053397,
+        "heldout_sens_sd": 0.05686292396879541
+      },
+      "0.85": {
+        "heldout_sens_mean": 0.8645502645502645,
+        "heldout_spec_mean": 0.7974256928887425,
+        "heldout_acc_mean": 0.8048732324213714,
+        "heldout_spec_sd": 0.049144577787956556,
+        "heldout_sens_sd": 0.04039917284406576
+      }
+    },
+    "fused_meta": {
+      "0.7": {
+        "heldout_sens_mean": 0.7407407407407407,
+        "heldout_spec_mean": 0.8982535477448541,
+        "heldout_acc_mean": 0.880761815772362,
+        "heldout_spec_sd": 0.02044731365602096,
+        "heldout_sens_sd": 0.05561850804663659
+      },
+      "0.8": {
+        "heldout_sens_mean": 0.8296296296296297,
+        "heldout_spec_mean": 0.8397110318151068,
+        "heldout_acc_mean": 0.8385878605498256,
+        "heldout_spec_sd": 0.03549973727817134,
+        "heldout_sens_sd": 0.04019074923774167
+      },
+      "0.85": {
+        "heldout_sens_mean": 0.8666666666666668,
+        "heldout_spec_mean": 0.8011265989690273,
+        "heldout_acc_mean": 0.8083977378850482,
+        "heldout_spec_sd": 0.042792143261735055,
+        "heldout_sens_sd": 0.04869449889880862
+      }
+    },
+    "rank_convnext": {
+      "0.7": {
+        "heldout_sens_mean": 0.7343915343915344,
+        "heldout_spec_mean": 0.9065839127581912,
+        "heldout_acc_mean": 0.8874599609086239,
+        "heldout_spec_sd": 0.022425536238340402,
+        "heldout_sens_sd": 0.0742062313139808
+      },
+      "0.8": {
+        "heldout_sens_mean": 0.8465608465608465,
+        "heldout_spec_mean": 0.8353629741534565,
+        "heldout_acc_mean": 0.8365995908232418,
+        "heldout_spec_sd": 0.04053620135615765,
+        "heldout_sens_sd": 0.0651245165348739
+      },
+      "0.85": {
+        "heldout_sens_mean": 0.8994708994708995,
+        "heldout_spec_mean": 0.779990870849273,
+        "heldout_acc_mean": 0.7932502708970696,
+        "heldout_spec_sd": 0.04345193656852871,
+        "heldout_sens_sd": 0.04166141732281382
+      }
+    },
+    "rank_dino": {
+      "0.7": {
+        "heldout_sens_mean": 0.7153439153439154,
+        "heldout_spec_mean": 0.8735536366559578,
+        "heldout_acc_mean": 0.8559815866664202,
+        "heldout_spec_sd": 0.03782776550625071,
+        "heldout_sens_sd": 0.09621777134401828
+      },
+      "0.8": {
+        "heldout_sens_mean": 0.7925925925925925,
+        "heldout_spec_mean": 0.8225427673696146,
+        "heldout_acc_mean": 0.8192115204464663,
+        "heldout_spec_sd": 0.03313675352839352,
+        "heldout_sens_sd": 0.063646197391304
+      },
+      "0.85": {
+        "heldout_sens_mean": 0.8624338624338626,
+        "heldout_spec_mean": 0.7638714619109284,
+        "heldout_acc_mean": 0.774807928147045,
+        "heldout_spec_sd": 0.03985051486053307,
+        "heldout_sens_sd": 0.05686292396879542
+      }
+    }
+  }
+}
