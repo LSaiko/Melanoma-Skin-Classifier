@@ -102,6 +102,7 @@ def run_infer(tag):
         if os.path.exists(out):
             print(f"skip infer {tag} fold {k} (done)", flush=True)
             continue
+        CVR.wait_gpu_free()
         man = pd.read_csv(os.path.join(DIR, f"fold{k}_manifest.csv"))
         sets = {}
         for name, split in (("inner", "val"), ("ho", "heldout")):
