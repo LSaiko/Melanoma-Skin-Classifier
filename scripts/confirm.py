@@ -102,7 +102,7 @@ def run_infer(tag):
         if os.path.exists(out):
             print(f"skip infer {tag} fold {k} (done)", flush=True)
             continue
-        CVR.wait_gpu_free()
+        # no wait_gpu_free() here: this process holds GPU memory itself, so waiting for a 'free' GPU deadlocks
         man = pd.read_csv(os.path.join(DIR, f"fold{k}_manifest.csv"))
         sets = {}
         for name, split in (("inner", "val"), ("ho", "heldout")):
