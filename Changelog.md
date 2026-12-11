@@ -1,6 +1,7 @@
 # Changelog — Melanoma-Skin-Classifier
 
 ## Unreleased (branch `feat/external-validation`, from master after PR #8)
+- README: prominent failed-external-validation warning (HAM-only numbers must not be quoted without sensitivity 0.106 / AUC 0.716 on ISIC 2020; `Inference.py` ResNet-18 not evaluated).
 - External validation RESULT on ISIC 2020 (5,503 images after pHash de-dup, 559 melanoma; frozen B3 x3 TTA6 ensemble, threshold 0.5040): sensitivity 0.106 (0.081-0.133), specificity 0.989, AUC 0.716 (0.688-0.743), patient-level bootstrap. HAM test reference on the same pipeline 0.708 / 0.926. The model does NOT transfer at the frozen threshold; ECE 0.067, flat reliability above p=0.4. 497 pHash removals were mostly false positives (post-hoc check); an all-6000 row is reported beside the primary. `docs/external/`, `scripts/external_validate.py` (resumable, 7 synthetic-data tests).
 - Protocol for external validation on ISIC Archive (ISIC 2020 training collection, public API, no token) written to `docs/experiments.md` BEFORE any download or external scoring: frozen 3-seed EfficientNet-B3 300 px TTA6 ensemble, threshold 0.5040 from HAM val, pHash + exact-hash de-duplication against HAM10000, patient-level bootstrap CIs, calibration (ECE, reliability) and age/sex/site subgroups. No training.
 

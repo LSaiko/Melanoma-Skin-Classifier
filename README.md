@@ -1,5 +1,12 @@
 # Melanoma Skin Lesion Classifier
 
+> **WARNING: failed external validation. Research/education only.**
+> HAM10000-only numbers (for example 0.93 AUC, 0.71 melanoma sensitivity on the HAM test split) must **not** be quoted without the external result.
+> On 5,503 ISIC 2020 images that are not in HAM10000 (559 melanomas, pHash de-duplicated), the frozen EfficientNet-B3 x3 TTA6 ensemble reached
+> **sensitivity 0.106 (95% CI 0.081-0.133) and AUC 0.716 (0.688-0.743)** at its HAM-chosen threshold, and it under-predicts melanoma in every age, sex and site subgroup.
+> Details: `docs/experiments.md`, `docs/external/results.md`. The model must not be used for any clinical or screening decision.
+> `Inference.py` / the Grad-CAM report tool described below still ships the older **ResNet-18** and was **not** evaluated externally; treat it as unvalidated.
+
 A fine-tuned **ResNet-18** classifier trained on the [HAM10000](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T) dermoscopy dataset. Given a skin lesion image, the model predicts **Melanoma vs. Non-Melanoma** and produces a visual analysis report with confidence percentages, a Grad-CAM heatmap, and a lesion bounding box.
 
 ---
