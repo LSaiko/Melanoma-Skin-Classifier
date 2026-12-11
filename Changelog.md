@@ -1,6 +1,7 @@
 # Changelog — Melanoma-Skin-Classifier
 
 ## Unreleased (branch `feat/packaging`, from `feat/external-validation`)
+- CI installs `requirements-service.txt` and new `requirements-dev.txt` (pytest, onnx, httpx) on both Python versions so `tests/test_packaging.py` runs instead of skipping.
 - Packaging of the frozen ensemble, **research only, not externally validated**: `scripts/export_onnx.py` (3 B3 members -> ONNX, parity vs PyTorch max prob diff 4e-8 per member), `service/` (FastAPI `/predict`, `/health`, `/drift`; ONNX Runtime, TTA6, frozen threshold 0.5040, warning text in every response), `Dockerfile` + `requirements-service.txt` (built and smoke-tested locally; models not in git), `docs/change_control.md` (PCCP-style: allowed changes, bounds, revalidation incl. external set), input-drift check (`service/drift_reference.json` from HAM train; flags 3% of HAM test vs 89% of ISIC 2020 sample). Service ensemble vs PyTorch on 12 HAM test images: max prob diff 9e-4. 5 tests in `tests/test_packaging.py` (skip without onnx/onnxruntime/fastapi). No training.
 
 ## Unreleased (branch `feat/external-validation`, from master after PR #8)
