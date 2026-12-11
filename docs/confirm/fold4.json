@@ -1,0 +1,52 @@
+{
+  "fold": 4,
+  "operating_points": {
+    "baseline": {
+      "0.8": {
+        "inner_sens": 0.8013245033112583,
+        "heldout_sens": 0.7248677248677249,
+        "heldout_spec": 0.8995373430270985,
+        "heldout_acc": 0.8801410105757932
+      },
+      "0.85": {
+        "inner_sens": 0.8543046357615894,
+        "heldout_sens": 0.7777777777777778,
+        "heldout_spec": 0.8645076007931263,
+        "heldout_acc": 0.854876615746181
+      }
+    },
+    "convnext": {
+      "0.8": {
+        "inner_sens": 0.8013245033112583,
+        "heldout_sens": 0.7142857142857143,
+        "heldout_spec": 0.8896232650363516,
+        "heldout_acc": 0.8701527614571093
+      },
+      "0.85": {
+        "inner_sens": 0.8543046357615894,
+        "heldout_sens": 0.7301587301587301,
+        "heldout_spec": 0.8724388631857237,
+        "heldout_acc": 0.8566392479435958
+      }
+    },
+    "rank_convnext": {
+      "0.8": {
+        "inner_sens": 0.8013245033112583,
+        "heldout_sens": 0.6931216931216931,
+        "heldout_spec": 0.9299405155320555,
+        "heldout_acc": 0.9036427732079906
+      },
+      "0.85": {
+        "inner_sens": 0.8543046357615894,
+        "heldout_sens": 0.7142857142857143,
+        "heldout_spec": 0.9028420356906808,
+        "heldout_acc": 0.881903642773208
+      }
+    }
+  },
+  "heldout_auc": {
+    "baseline": 0.9166553013215274,
+    "convnext": 0.9143717412058456,
+    "rank_convnext": 0.9235864133418661
+  }
+}

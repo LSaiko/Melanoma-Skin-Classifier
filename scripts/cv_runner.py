@@ -60,25 +60,28 @@ def cv_pool():
     return dev, dev_paths, test_lesions
 
 
-def make_folds():
+def make_folds(fold_seed=SPLIT_SEED, out_dir=None):
+    """Write outer and inner lesion-grouped folds for the pool. fold_seed drives both splits (default 42 = PR #6 folds).
+    out_dir defaults to docs/cv. The pool itself (grouped_tvt train+val, split seed 42) is unchanged."""
+    out_dir = out_dir or CV_DIR
     dev, dev_paths, test_lesions = cv_pool()
     y = (dev.dx == "mel").astype(int).values
-    outer = StratifiedGroupKFold(n_splits=N_FOLDS, shuffle=True, random_state=SPLIT_SEED)
+    outer = StratifiedGroupKFold(n_splits=N_FOLDS, shuffle=True, random_state=fold_seed)
     fold_of = np.full(len(dev), -1)
     for k, (_, h) in enumerate(outer.split(np.zeros(len(dev)), dev.dx.values, groups=dev.lesion_id.values)):
         fold_of[h] = k
     assert (fold_of >= 0).all()
     assert not (set(dev.lesion_id) & test_lesions), "CV pool overlaps test lesions"
 
-    os.makedirs(CV_DIR, exist_ok=True)
+    os.makedirs(out_dir, exist_ok=True)
     summary = {"pool": "grouped_tvt train+val (test lesions excluded)", "pool_images": int(len(dev)),
-               "pool_lesions": int(dev.lesion_id.nunique()), "split_seed": SPLIT_SEED,
-               "inner_val_rule": "first fold of StratifiedGroupKFold(5, seed 42) over the 4 non-held-out folds",
+               "pool_lesions": int(dev.lesion_id.nunique()), "split_seed": fold_seed,
+               "inner_val_rule": f"first fold of StratifiedGroupKFold(5, seed {fold_seed}) over the 4 non-held-out folds",
                "folds": []}
     for k in range(N_FOLDS):
         held = fold_of == k
         rest_idx = np.where(~held)[0]
-        inner = StratifiedGroupKFold(n_splits=N_FOLDS, shuffle=True, random_state=SPLIT_SEED)
+        inner = StratifiedGroupKFold(n_splits=N_FOLDS, shuffle=True, random_state=fold_seed)
         ri, vi = next(inner.split(np.zeros(len(rest_idx)), dev.dx.values[rest_idx],
                                   groups=dev.lesion_id.values[rest_idx]))
         inner_val = rest_idx[vi]
@@ -95,7 +98,7 @@ def make_folds():
         assert not (L["train"] | L["val"] | L["heldout"]) & test_lesions
         man = dev[["image_id", "lesion_id", "dx"]].copy()
         man["split"] = split
-        man.to_csv(os.path.join(CV_DIR, f"fold{k}_manifest.csv"), index=False)
+        man.to_csv(os.path.join(out_dir, f"fold{k}_manifest.csv"), index=False)
         ho_mel = int((dev.dx.values[held] == "mel").sum())
         summary["folds"].append({
             "fold": k, "train_images": int((split == "train").sum()), "inner_val_images": int((split == "val").sum()),
@@ -104,7 +107,7 @@ def make_folds():
             "heldout_lesions": len(L["heldout"]), "lesion_overlap": overlap})
         print(f"fold {k}: train {int((split=='train').sum())} / inner val {int((split=='val').sum())} / "
               f"held-out {int((split=='heldout').sum())} images; overlap {overlap}", flush=True)
-    with open(os.path.join(CV_DIR, "folds_summary.json"), "w") as f:
+    with open(os.path.join(out_dir, "folds_summary.json"), "w") as f:
         json.dump(summary, f, indent=2)
 
 
