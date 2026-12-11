@@ -41,3 +41,6 @@ Inference.py: image -> model -> softmax -> Grad-CAM -> threshold 0.45 -> largest
 
 ## External validation
 `scripts/external_validate.py` stages: manifest (ISIC API, seed-fixed sampling) -> download -> dedupe (isic_id, SHA-256, pHash<=6 vs all HAM10000) -> score (frozen 3-seed EfficientNet-B3 300 px, TTA6, threshold 0.5040) -> report (patient/lesion bootstrap, ECE, subgroups). Each stage resumes. Outputs `docs/external/`; images stay outside git. Finding: no transfer to ISIC 2020 (AUC 0.716, sensitivity 0.106 at the frozen threshold).
+
+## Packaging
+Checkpoints -> `scripts/export_onnx.py` (ONNX, parity-checked) -> `service/core.py` (preprocess 300 px, 6-view TTA, 3-member mean, frozen threshold 0.5040, drift check against `service/drift_reference.json`) -> `service/app.py` (FastAPI) -> `Dockerfile`. Change rules: `docs/change_control.md`.

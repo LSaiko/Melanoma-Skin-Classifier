@@ -1,0 +1,20 @@
+{
+ "member_s42.onnx": {
+  "source": "checkpoints/exp_l4_b3_300_wce_s42/resnet18_best.pth",
+  "sha256": "515eab5bbd32bbdf0a5cbef53b9ff259891d2a2b33ba270639603a45b32f42a7",
+  "max_abs_prob_diff_vs_pytorch": 4.377216100692749e-08,
+  "bytes": 42742606
+ },
+ "member_s43.onnx": {
+  "source": "checkpoints/exp_l4_b3_300_wce_s43/resnet18_best.pth",
+  "sha256": "0aced4c626b453970620f46ddda9f8bf2ad16d4cca5315976d35f6c63a8d30fb",
+  "max_abs_prob_diff_vs_pytorch": 1.7695128917694092e-08,
+  "bytes": 42742606
+ },
+ "member_s44.onnx": {
+  "source": "checkpoints/exp_l4_b3_300_wce_s44/resnet18_best.pth",
+  "sha256": "0d5b8ae917fecce5b16ddf0da72634f74741c2d0e0a03abc412c60cd3df232ac",
+  "max_abs_prob_diff_vs_pytorch": 2.9802322387695312e-08,
+  "bytes": 42742606
+ }
+}

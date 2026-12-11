@@ -24,5 +24,8 @@ Adam lr 1e-4, WeightedRandomSampler for class imbalance, early stopping on val l
 ## External validation (feat/external-validation)
 Frozen B3 x3 TTA6 ensemble scored on ISIC 2020 images outside HAM10000 (`scripts/external_validate.py`, results in `docs/external/`, protocol and numbers in `docs/experiments.md`). Result: sensitivity 0.106, AUC 0.716 at the frozen threshold, i.e. no transfer; do not quote HAM-only numbers without it. Raw ISIC images live in `C:/Users/Admin/Projects/_data/isic_external` (never commit). The ResNet-18 report tool in `Inference.py` was not evaluated.
 
+## Packaging (feat/packaging)
+`python scripts/export_onnx.py` -> `packaging/models/*.onnx` (gitignored); `uvicorn service.app:app`; `docker build -t melanoma-service .`. Every response carries the not-externally-validated warning and the frozen threshold; do not remove it. Rules for changing the model: `docs/change_control.md`. No DataLoader workers or training are involved (Windows: paths via pathlib).
+
 ## Regulatory language (IEC 62304 / ISO 14971)
 Research/education only. Lifecycle and risk wording is design awareness, not a compliance claim. Tests: `pytest` (synthetic data, CPU, no downloads); CI: `.github/workflows/tests.yml`.
