@@ -125,3 +125,6 @@ Tried to raise melanoma catch rate on the CV folds: patient metadata, ConvNeXt-T
 
 ## Confirmation of ConvNeXt-T fusion (branch feat/confirmation)
 Re-tested on new folds (fold seed 7, same images): specificity at 85% caught 0.812 -> 0.830 (+0.019, CI -0.007 to +0.035). Not confirmed by the pre-set rule; ConvNeXt-T fusion is not adopted. Details: `docs/experiments.md`, `docs/confirm/results.json`.
+
+## External validation
+On 5,503 ISIC 2020 images (559 melanoma) not in HAM10000, the frozen B3 ensemble reached AUC 0.716 and melanoma sensitivity 0.106 at its HAM-chosen threshold (HAM test: 0.926 / 0.708). Treat HAM10000 figures as in-distribution only. See `docs/experiments.md`.

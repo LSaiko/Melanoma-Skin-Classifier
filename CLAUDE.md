@@ -21,5 +21,8 @@ python Inference.py --image path/to/lesion.jpg
 ## Conventions
 Adam lr 1e-4, WeightedRandomSampler for class imbalance, early stopping on val loss (patience 3). Splits (`--split`): `grouped` = 80/20 grouped by `lesion_id` (CLI default, kept so earlier results reproduce); `grouped_tvt` = lesion-grouped ~70/15/15 train/val/test, **used by the experiments flow (pass it explicitly)**; `image` = legacy stratified image-level split, which leaks lesions into validation. Test is evaluated only by `scripts/evaluate.py --test`, once per final candidate; thresholds are chosen on val. Results: `docs/experiments.md`. Palette for new charts: `#22d3ee`, `#f97316`, `#94a3b8`.
 
+## External validation (feat/external-validation)
+Frozen B3 x3 TTA6 ensemble scored on ISIC 2020 images outside HAM10000 (`scripts/external_validate.py`, results in `docs/external/`, protocol and numbers in `docs/experiments.md`). Result: sensitivity 0.106, AUC 0.716 at the frozen threshold, i.e. no transfer; do not quote HAM-only numbers without it. Raw ISIC images live in `C:/Users/Admin/Projects/_data/isic_external` (never commit). The ResNet-18 report tool in `Inference.py` was not evaluated.
+
 ## Regulatory language (IEC 62304 / ISO 14971)
 Research/education only. Lifecycle and risk wording is design awareness, not a compliance claim. Tests: `pytest` (synthetic data, CPU, no downloads); CI: `.github/workflows/tests.yml`.

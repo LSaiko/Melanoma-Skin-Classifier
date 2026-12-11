@@ -535,3 +535,69 @@ ConvNeXt-T fusion gives at most a small, unproven improvement. It is not adopted
 Run notes: all 30 trainings finished by 01:35 ET Dec 10. The ConvNeXt-T scoring step then deadlocked: `confirm.py infer` waited for a "free" GPU while its own
 process held GPU memory (plus desktop apps). It was stopped, the wait was removed from the inference loop (scheduling only; commit on this branch), and the launcher
 was rerun; finished work was skipped. No change to protocol, folds, recipes or decision rule.
+
+## External validation on ISIC Archive images (branch feat/external-validation; protocol committed BEFORE any download or external score)
+
+Purpose: a held-out estimate on images from outside HAM10000, plus calibration and subgroup reporting. Research/education only.
+
+**Frozen model (nothing is retrained or re-tuned).** The deployment candidate is the one frozen in the "Frozen final candidate" section above and
+`docs/runs/final_effb3_300_ens3_tta6.json`: EfficientNet-B3, 300 px, members `checkpoints/exp_l4_b3_300_wce_s42`, `_s43`, `_s44`
+(`resnet18_best.pth`, a legacy filename), TTA6 views, ensemble = mean of softmax(melanoma) over 3 members x 6 views.
+Threshold = **0.5040419101715088**, taken from that JSON (highest HAM-val threshold with val melanoma sensitivity >= 0.70). It is not changed after any
+external score. Note: `Inference.py` / the README app still describe the older ResNet-18 report tool; this study scores the frozen B3 ensemble only.
+
+**External set.** Source: ISIC Archive public API v2 (https://api.isic-archive.com, no account, no token), collection 70 "Challenge 2020: Training"
+(33,126 images, 584 melanoma at time of writing; patient_id and lesion_id are in the metadata). If the sampled set is short of the cap after dedupe,
+no other collection is added silently: any extension is declared in this file first.
+- Label (explicit diagnoses only): melanoma = `diagnosis_3` starts with "Melanoma". Non-melanoma = `diagnosis_1` is "Benign", or `diagnosis_1` is "Malignant" with a non-melanoma `diagnosis_3`.
+  Anything else (Indeterminate, missing diagnosis) is dropped, not guessed. Task = melanoma vs all other, as in HAM training.
+- Cap about 6000 images: ALL available melanomas, the rest benign/other sampled uniformly at random without replacement with `numpy.random.default_rng(20261211)`;
+  the sampling seed and the per-stratum sampling fractions (needed for prevalence reweighting) are recorded in `docs/external/manifest_summary.json`.
+  Sampling is done on the pre-dedupe candidate list, so dedupe removals are logged and not back-filled.
+- Download: <= 4 concurrent connections, a pause between API pages, retry with backoff. Files go to `C:/Users/Admin/Projects/_data/isic_external` (outside git).
+  Download is resumable (existing, size-checked files are skipped).
+
+**De-duplication against HAM10000 (all 10,015 images, train/val/test alike).** An external image is EXCLUDED if any of these holds, and each removal count is logged:
+1. its `isic_id` is a member of ISIC collection 212 (HAM10000) (the same image under the same ID), or its SHA-256 of file bytes matches a HAM file, or its SHA-256 of decoded RGB pixels matches;
+2. its 64-bit perceptual hash (pHash: 32x32 gray, DCT, top-left 8x8, median bit) is within Hamming distance <= 6 of any HAM image's pHash (near-duplicate).
+   The distance threshold is declared here and not tuned; counts at distance <= 10 are reported for transparency only.
+Duplicates inside the external set are kept but share a patient_id, which is the bootstrap cluster. HAM images are hashed from the local `_data/ham10000` copies.
+
+**Metrics (external, and HAM reference).** Sensitivity, specificity, AUC and accuracy at the frozen threshold, with 95% percentile bootstrap CIs (B=2000, seed 42),
+resampling PATIENTS (external, `patient_id`) or LESIONS (HAM, `lesion_id`) with replacement. AUC and sensitivity/specificity do not depend on class prevalence;
+accuracy and PPV do, and the external set is enriched for melanoma by design, so PPV/NPV are reported only after reweighting by the benign sampling fraction (natural ISIC 2020 prevalence) and accuracy is flagged as prevalence-dependent.
+No threshold tuning, model selection or re-calibration on external data. A second, clearly labelled informational row reports sensitivity/specificity at the threshold
+that would give the HAM-val sensitivity on external: NOT a result, shown only to size the shift.
+HAM references: the HAM test split (1503 images) scored with the same frozen ensemble (its 4th look at the test set, so optimistic-leaning) and, where available, the
+lesion-joined cross-validation out-of-fold probabilities of `docs/cv` (a different 5-fold model set, so a secondary reference only).
+
+**Calibration.** Reliability curve (10 equal-width bins on the ensemble probability, bins with n < 10 flagged) and ECE (same bins), Brier score, on HAM test and external.
+The models were trained with a weighted sampler and class-weighted CE, so probabilities are not expected to be calibrated to natural prevalence; this is reported, not fixed.
+
+**Subgroups** (HAM test, HAM OOF and external; bootstrap CI where n >= 30 melanomas, otherwise "n too small"): age band (<40, 40-59, >=60, unknown), sex (female, male, unknown),
+anatomical site collapsed to head/neck, trunk, upper limb, lower limb, acral/genital/other, unknown. Reported at the same frozen threshold. Subgroups are descriptive; no multiplicity correction and no model changes follow from them.
+
+**Outputs.** `scripts/external_validate.py` (resumable: manifest, download, hash, score each skip finished work; tests use synthetic data only), results in `docs/external/`
+(aggregate JSON/markdown, per-image probabilities with isic_id only, no images). No training. Not pushed to master, no PR.
+
+**Bias disclosure.** ISIC 2020 draws partly on the same centres as HAM10000 (Vienna, Queensland), so exact/near duplicates are expected and are removed, but
+same-centre/same-device similarity can remain; the external set is therefore "external" in images, not fully in site/device. Test-set reuse of the HAM test numbers is noted above.
+Labels in ISIC 2020 melanoma are histopathology-confirmed where flagged; benign labels are partly clinical consensus.
+
+### External validation RESULT (feat/external-validation; frozen model and threshold 0.5040, no re-tuning)
+Source: `docs/external/results.json` / `results.md` / `reliability.png`; pipeline `scripts/external_validate.py`; logs `docs/external/{manifest_summary,dedupe_log}.json`.
+Data: ISIC 2020 training collection (33,126 candidates, 3 unlabelled dropped), all 584 melanomas + 5,416 sampled others (seed 20261211, fraction 0.166). 6,000 images downloaded, 0 failures.
+De-duplication vs all HAM10000 images: 0 ID matches, 0 exact-hash matches, 497 removed by pHash distance <= 6 (472 non-melanoma, 25 melanoma) -> **5,503 images (559 melanoma, 1,650 patients) = primary set**.
+Deviation note (post-hoc, not pre-declared): a spot check of 60 of the 497 pHash removals found none that was a pixel-level copy (best correlation with the HAM candidate median 0.82, none > 0.95), so most are false positives of a coarse hash on dermoscopy images (2,216 images lie within 10 bits). The pre-declared rule stays the primary result (conservative); a second row scores all 6,000 sampled images (exact-dedupe-only).
+
+| set | n (mel) | sensitivity | specificity | AUC | accuracy* | ECE |
+|---|---|---|---|---|---|---|
+| **external, primary** (patient bootstrap) | 5503 (559) | **0.106 (0.081-0.133)** | 0.989 (0.986-0.992) | **0.716 (0.688-0.743)** | 0.899 | 0.067 |
+| external, all 6000 sampled (post-hoc) | 6000 (584) | 0.104 (0.081-0.131) | 0.990 | 0.711 (0.685-0.737) | 0.904 | 0.064 |
+| HAM test, same frozen model (4th look, optimistic) | 1503 (168) | 0.708 (0.609-0.796) | 0.933 | 0.926 (0.901-0.948) | 0.908 | 0.060 |
+| HAM out-of-fold (docs/cv models, secondary) | 8512 (945) | 0.695 (0.657-0.731) | 0.920 | 0.916 | 0.895 | 0.071 |
+
+*accuracy depends on prevalence (external set is melanoma-enriched by design). HAM test row reproduces the earlier test result exactly (0.708 / 0.926), which checks the scoring pipeline.
+Reading: **the model does not transfer to this external set at the frozen threshold.** Ranking drops from AUC 0.93 to 0.72 and sensitivity from ~0.71 to ~0.11; the frozen operating point is far too conservative on these images (a threshold of 0.007 would be needed for sensitivity 0.70, at specificity 0.60; informational only, not adopted). PPV at natural ISIC 2020 prevalence (1.8%) is 0.148 (0.107-0.202).
+Calibration: probabilities on external are not reliable (reliability curve flat above 0.4; the lowest bin, p<0.1, holds 4,969 images with 7.4% melanoma against mean p 0.012). Subgroups (age, sex, site, `results.md`): sensitivity is low in every external subgroup (0.02-0.14); AUC 0.67-0.74. HAM subgroup spread is larger, e.g. HAM sensitivity <40 y 0.32 (n mel 19, too small for a CI) and lower limb 0.55. Descriptive only.
+Interpretation limits: ISIC 2020 images differ in source, device, resolution and labelling from HAM10000, and its melanoma labels include hard cases; this study cannot separate domain shift from label differences. No model change was made in response.
