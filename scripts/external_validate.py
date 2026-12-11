@@ -121,14 +121,17 @@ def stage_download(args):
 
     def get(row):
         dst = os.path.join(d, row.isic_id + ".jpg")
-        if os.path.exists(dst) and os.path.getsize(dst) == row.size:
+        if os.path.exists(dst):          # only complete files are ever renamed into place
             return None
         for attempt in range(5):
             try:
                 r = requests.get(row.url, timeout=120)
                 r.raise_for_status()
-                if len(r.content) != row.size:
-                    raise IOError("size mismatch")
+                cl = r.headers.get("Content-Length")
+                if cl and int(cl) != len(r.content):      # API metadata size is stale, so check the transfer instead
+                    raise IOError("truncated transfer")
+                if r.content[:2] != b"\xff\xd8":
+                    raise IOError("not a jpeg")
                 with open(dst + ".part", "wb") as f:
                     f.write(r.content)
                 os.replace(dst + ".part", dst)
@@ -269,9 +272,11 @@ def stage_score(args):
     assert abs(thr - THRESHOLD) < 1e-9, "frozen threshold changed"
     for m in MEMBERS:
         assert os.path.exists(m), m
-    ext = pd.read_csv(os.path.join(OUT, "final_manifest.csv"))
+    # score ALL sampled images (so a post-hoc exact-dedupe-only sensitivity row is possible); primary uses kept==1
+    ext = pd.read_csv(os.path.join(OUT, "manifest.csv"))
+    ext["kept"] = ext.isic_id.isin(pd.read_csv(os.path.join(OUT, "final_manifest.csv")).isic_id).astype(int)
     ext["p"] = score_paths([os.path.join(DATA, "images", i + ".jpg") for i in ext.isic_id], "external")
-    ext[["isic_id", "label", "patient_id", "p"]].to_csv(os.path.join(OUT, "external_probs.csv"), index=False)
+    ext[["isic_id", "label", "patient_id", "kept", "p"]].to_csv(os.path.join(OUT, "external_probs.csv"), index=False)
     spl = pd.read_csv(os.path.join(ROOT, "docs", "split_manifest_tvt.csv"))
     spl = spl[spl.split == "test"].reset_index(drop=True)
     paths = [TM.find_image(HAM_IMG, i) for i in spl.image_id]
@@ -391,14 +396,18 @@ def subgroup_table(df, t=THRESHOLD, min_mel=30, B=BOOT):
 # ---------------------------------------------------------------- report
 def stage_report(args):
     ext = pd.read_csv(os.path.join(OUT, "external_probs.csv")).merge(
-        pd.read_csv(os.path.join(OUT, "final_manifest.csv"))[["isic_id", "age", "sex", "site", "dx3"]], on="isic_id")
+        pd.read_csv(os.path.join(OUT, "manifest.csv"))[["isic_id", "age", "sex", "site", "dx3"]], on="isic_id")
     ext["cluster"] = ext.patient_id
+    allx = ext
+    ext = ext[ext.kept == 1].reset_index(drop=True)          # primary = pre-declared dedupe (pHash <= 6)
     summ = json.load(open(os.path.join(OUT, "manifest_summary.json")))
     prev = summ["natural_prevalence"]
     res = dict(threshold=THRESHOLD, bootstrap=dict(B=BOOT, seed=BOOT_SEED, unit="patient (external) / lesion (HAM)"),
                natural_prevalence_isic2020_labelled=prev)
     res["external"] = full_metrics(ext.label.values, ext.p.values, ext.patient_id.values, prev=prev)
     res["external"]["subgroups"] = subgroup_table(ext)
+    # post-hoc sensitivity (NOT pre-declared): pHash<=6 removals were mostly false positives, so also report all sampled images
+    res["external_posthoc_all_sampled_exact_dedupe_only"] = full_metrics(allx.label.values, allx.p.values, allx.patient_id.values, prev=prev)
     # informational only (NOT a result): external threshold giving 0.70 sensitivity
     from evaluate import threshold_for_sensitivity
     t2 = float(threshold_for_sensitivity(ext.label.values, ext.p.values, 0.70))
@@ -433,7 +442,7 @@ def _f(m):
 def write_md(res):
     L = ["# External validation (frozen ensemble, threshold %.4f)\n" % res["threshold"],
          "| set | n (mel) | sensitivity | specificity | AUC | accuracy* | ECE | Brier |", "|---|---|---|---|---|---|---|---|"]
-    for k in ("external", "ham_test", "ham_oof_secondary"):
+    for k in ("external", "external_posthoc_all_sampled_exact_dedupe_only", "ham_test", "ham_oof_secondary"):
         r = res[k]
         L.append(f"| {k} | {r['n']} ({r['n_melanoma']}) | {_f(r['sensitivity'])} | {_f(r['specificity'])} | {_f(r['auc'])} | "
                  f"{_f(r['accuracy'])} | {r['ece']:.3f} | {r['brier']:.3f} |")

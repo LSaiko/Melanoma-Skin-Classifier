@@ -38,3 +38,6 @@ Inference.py: image -> model -> softmax -> Grad-CAM -> threshold 0.45 -> largest
 
 ## Verification (IEC 62304 language)
 `tests/test_melanoma.py` (synthetic data, CPU; 27 tests incl. split disjointness, threshold, bootstrap) and `.github/workflows/tests.yml` verify the code paths, not model accuracy. Training metrics are printed/saved locally in `training_history.json`, which is not tracked. Reported numbers come from training logs and `docs/runs/*.json`. The split must not depend on the training seed (fixed `--split-seed 42`).
+
+## External validation
+`scripts/external_validate.py` stages: manifest (ISIC API, seed-fixed sampling) -> download -> dedupe (isic_id, SHA-256, pHash<=6 vs all HAM10000) -> score (frozen 3-seed EfficientNet-B3 300 px, TTA6, threshold 0.5040) -> report (patient/lesion bootstrap, ECE, subgroups). Each stage resumes. Outputs `docs/external/`; images stay outside git. Finding: no transfer to ISIC 2020 (AUC 0.716, sensitivity 0.106 at the frozen threshold).

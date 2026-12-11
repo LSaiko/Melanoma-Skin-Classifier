@@ -1,0 +1,14 @@
+{
+ "sampled": 6000,
+ "ham_images": 10015,
+ "ham_collection_ids": 11720,
+ "removed": 497,
+ "removed_by_reason": {
+  "phash<=6": 497
+ },
+ "near_dup_within_10_bits_informational": 2216,
+ "kept": 5503,
+ "kept_melanoma": 559,
+ "kept_patients": 1650,
+ "phash_max": 6
+}

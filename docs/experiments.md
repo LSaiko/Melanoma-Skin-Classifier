@@ -583,3 +583,21 @@ anatomical site collapsed to head/neck, trunk, upper limb, lower limb, acral/gen
 **Bias disclosure.** ISIC 2020 draws partly on the same centres as HAM10000 (Vienna, Queensland), so exact/near duplicates are expected and are removed, but
 same-centre/same-device similarity can remain; the external set is therefore "external" in images, not fully in site/device. Test-set reuse of the HAM test numbers is noted above.
 Labels in ISIC 2020 melanoma are histopathology-confirmed where flagged; benign labels are partly clinical consensus.
+
+### External validation RESULT (feat/external-validation; frozen model and threshold 0.5040, no re-tuning)
+Source: `docs/external/results.json` / `results.md` / `reliability.png`; pipeline `scripts/external_validate.py`; logs `docs/external/{manifest_summary,dedupe_log}.json`.
+Data: ISIC 2020 training collection (33,126 candidates, 3 unlabelled dropped), all 584 melanomas + 5,416 sampled others (seed 20261211, fraction 0.166). 6,000 images downloaded, 0 failures.
+De-duplication vs all HAM10000 images: 0 ID matches, 0 exact-hash matches, 497 removed by pHash distance <= 6 (472 non-melanoma, 25 melanoma) -> **5,503 images (559 melanoma, 1,650 patients) = primary set**.
+Deviation note (post-hoc, not pre-declared): a spot check of 60 of the 497 pHash removals found none that was a pixel-level copy (best correlation with the HAM candidate median 0.82, none > 0.95), so most are false positives of a coarse hash on dermoscopy images (2,216 images lie within 10 bits). The pre-declared rule stays the primary result (conservative); a second row scores all 6,000 sampled images (exact-dedupe-only).
+
+| set | n (mel) | sensitivity | specificity | AUC | accuracy* | ECE |
+|---|---|---|---|---|---|---|
+| **external, primary** (patient bootstrap) | 5503 (559) | **0.106 (0.081-0.133)** | 0.989 (0.986-0.992) | **0.716 (0.688-0.743)** | 0.899 | 0.067 |
+| external, all 6000 sampled (post-hoc) | 6000 (584) | 0.104 (0.081-0.131) | 0.990 | 0.711 (0.685-0.737) | 0.904 | 0.064 |
+| HAM test, same frozen model (4th look, optimistic) | 1503 (168) | 0.708 (0.609-0.796) | 0.933 | 0.926 (0.901-0.948) | 0.908 | 0.060 |
+| HAM out-of-fold (docs/cv models, secondary) | 8512 (945) | 0.695 (0.657-0.731) | 0.920 | 0.916 | 0.895 | 0.071 |
+
+*accuracy depends on prevalence (external set is melanoma-enriched by design). HAM test row reproduces the earlier test result exactly (0.708 / 0.926), which checks the scoring pipeline.
+Reading: **the model does not transfer to this external set at the frozen threshold.** Ranking drops from AUC 0.93 to 0.72 and sensitivity from ~0.71 to ~0.11; the frozen operating point is far too conservative on these images (a threshold of 0.007 would be needed for sensitivity 0.70, at specificity 0.60; informational only, not adopted). PPV at natural ISIC 2020 prevalence (1.8%) is 0.148 (0.107-0.202).
+Calibration: probabilities on external are not reliable (reliability curve flat above 0.4; the lowest bin, p<0.1, holds 4,969 images with 7.4% melanoma against mean p 0.012). Subgroups (age, sex, site, `results.md`): sensitivity is low in every external subgroup (0.02-0.14); AUC 0.67-0.74. HAM subgroup spread is larger, e.g. HAM sensitivity <40 y 0.32 (n mel 19, too small for a CI) and lower limb 0.55. Descriptive only.
+Interpretation limits: ISIC 2020 images differ in source, device, resolution and labelling from HAM10000, and its melanoma labels include hard cases; this study cannot separate domain shift from label differences. No model change was made in response.

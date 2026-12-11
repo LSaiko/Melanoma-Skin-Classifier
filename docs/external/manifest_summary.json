@@ -1,0 +1,14 @@
+{
+ "collection": 70,
+ "candidates": 33126,
+ "dropped_unlabelled": 3,
+ "labelled": 33123,
+ "labelled_melanoma": 584,
+ "natural_prevalence": 0.017631253207740845,
+ "sample_seed": 20261211,
+ "cap": 6000,
+ "sampled": 6000,
+ "sampled_melanoma": 584,
+ "other_sampling_fraction": 0.16644641814438058,
+ "sampled_patients": 1689
+}
