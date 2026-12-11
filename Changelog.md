@@ -1,5 +1,8 @@
 # Changelog — Melanoma-Skin-Classifier
 
+## Unreleased (branch `feat/external-validation`, from master after PR #8)
+- Protocol for external validation on ISIC Archive (ISIC 2020 training collection, public API, no token) written to `docs/experiments.md` BEFORE any download or external scoring: frozen 3-seed EfficientNet-B3 300 px TTA6 ensemble, threshold 0.5040 from HAM val, pHash + exact-hash de-duplication against HAM10000, patient-level bootstrap CIs, calibration (ECE, reliability) and age/sex/site subgroups. No training.
+
 ## Unreleased (branch `feat/cross-val`, stacked on `feat/more-levers`, PR #5)
 - Lesion-grouped 5-fold cross-validation of the frozen PR #5 recipe (EfficientNet-B3, 300 px, 3-seed TTA6 ensemble, inner-val threshold at sens >= 0.70). Pool = grouped_tvt train + val lesions (8512 images); original test lesions excluded.
 - Out-of-fold results (lesion-bootstrap CI): accuracy 0.884 (0.876-0.892), NOT meeting the 0.90 target; melanoma sensitivity 0.737 (0.702-0.773), met; specificity 0.902; AUC 0.916. Details: `docs/experiments.md`, `docs/cv/cv_results.json`, `MODEL_CARD.md`.
